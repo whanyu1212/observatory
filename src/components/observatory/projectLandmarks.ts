@@ -248,13 +248,13 @@ export function makeGem() {
     vertexColors: true,
     roughness: 0.16,
     metalness: 0.12,
-    transmission: 0.24,
-    thickness: 0.9,
+    // A hint of the illuminated core through the facets. Physical transmission
+    // would draw the entire opaque world a second time for this one gem.
+    transparent: true,
+    opacity: 0.86,
     ior: 1.7,
     clearcoat: 0.75,
     clearcoatRoughness: 0.08,
-    attenuationColor: new THREE.Color(0x076337),
-    attenuationDistance: 2.8,
     envMapIntensity: 0.95,
     emissive: new THREE.Color(0x084f39),
     emissiveIntensity: 0.08,
@@ -262,6 +262,7 @@ export function makeGem() {
   });
   const gem = solid(facetedGemGeometry(), gemMaterial);
   gem.name = 'gem-dota-gem';
+  gem.castShadow = gem.receiveShadow = true;
   rig.add(gem);
   const core = decoration(new THREE.Mesh(new THREE.OctahedronGeometry(.23), new THREE.MeshBasicMaterial({ color: 0xc9ffe7, toneMapped: false })));
   core.name = 'gem-inner-light';

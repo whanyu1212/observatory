@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { projects, type ProjectId } from './curiosity';
 import { buildWorld, WORLD_POINTS, WORLD_BOUNDS, SECRET_CORRIDOR, SIGNAL_BUOY } from './worldGeometry';
+import { scenePixelRatio, shouldRefreshShadows } from './renderBudget';
 import { createCameraJourney } from './cameraJourney';
 import { createTravelTrail } from './travelTrail';
 import { createLandmarkReactions } from './landmarkReactions';
@@ -27,7 +28,7 @@ import { $theme, type SpectrumTheme } from '@/stores/osStore';
 export type ExplorationSceneProps = {
   destination: ProjectId | null;
   selectedProject: ProjectId | null;
-  detailProject: ProjectId | null;
+  suspended: boolean;
   /** Secret projects the visitor has not found yet: no label, no legend entry. */
   hiddenProjects: ProjectId[];
   /** GitHub numbers fetched at build time; missing for private projects. */
@@ -133,7 +134,7 @@ function ProjectButton({ id, index, stats, buttonRef, onChoose, onLook }: {
   );
 }
 
-export function ExplorationScene({ destination, selectedProject, detailProject, hiddenProjects, repoStats, charted, daylight, onCometCaught, onCometMissed, touring, navigationRequest, motionEnabled, onArrive, onDepart, onReady }: ExplorationSceneProps) {
+export function ExplorationScene({ destination, selectedProject, suspended, hiddenProjects, repoStats, charted, daylight, onCometCaught, onCometMissed, touring, navigationRequest, motionEnabled, onArrive, onDepart, onReady }: ExplorationSceneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef(new Map<ProjectId, HTMLButtonElement>());
   const navigateRef = useRef<(id: ProjectId) => void>(() => undefined);
@@ -145,8 +146,8 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
   const onReadyRef = useRef(onReady);
   const motionRef = useRef(motionEnabled);
   const wakeRef = useRef<(force?: boolean, labels?: boolean) => void>(() => undefined);
-  const detailProjectRef = useRef(detailProject);
-  detailProjectRef.current = detailProject;
+  const suspendedRef = useRef(suspended);
+  suspendedRef.current = suspended;
   const touringRef = useRef(touring);
   touringRef.current = touring;
   const theme = useStore($theme);
@@ -168,7 +169,7 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
   useEffect(() => { onDepartRef.current = onDepart; }, [onDepart]);
   useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
   useEffect(() => { motionRef.current = motionEnabled; wakeRef.current(true); }, [motionEnabled]);
-  useEffect(() => { wakeRef.current(true); }, [detailProject]);
+  useEffect(() => { wakeRef.current(true); }, [suspended]);
   useEffect(() => { themeRef.current = theme; applyThemeRef.current(theme); }, [theme]);
   useEffect(() => { hiddenRef.current = hiddenProjects; wakeRef.current(true, true); }, [hiddenProjects]);
   useEffect(() => { chartedRef.current = charted; wakeRef.current(true); }, [charted]);
@@ -261,7 +262,7 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
     // A reflection environment adds facet highlights without a visible backdrop.
     const environmentRoom = new RoomEnvironment();
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(environmentRoom, .035);
+    const environment = pmrem.fromScene(environmentRoom, .035, 0.1, 100, { size: 128 });
     environmentRoom.dispose();
     pmrem.dispose();
     world.group.traverse(object => {
@@ -584,16 +585,18 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
         if (hiddenRef.current.includes(id)) {
           button.style.opacity = '0';
           button.style.pointerEvents = 'none';
-          button.tabIndex = -1;
-          button.setAttribute('aria-hidden', 'true');
+          if (button.tabIndex !== -1) button.tabIndex = -1;
+          if (button.ariaHidden !== 'true') button.ariaHidden = 'true';
           return null;
         }
-        projected.copy(WORLD_POINTS[id]);
-        projected.y += 2.1 + landmarks[index].lift;
-        projected.project(camera);
-        button.dataset.anchorX = (projected.x * .5 + .5).toFixed(4);
-        button.dataset.anchorY = (-projected.y * .5 + .5).toFixed(4);
-        button.dataset.anchorVisible = String(projected.z > -1 && projected.z < 1 && Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1);
+        if (import.meta.env.DEV) {
+          projected.copy(WORLD_POINTS[id]);
+          projected.y += 2.1 + landmarks[index].lift;
+          projected.project(camera);
+          button.dataset.anchorX = (projected.x * .5 + .5).toFixed(4);
+          button.dataset.anchorY = (-projected.y * .5 + .5).toFixed(4);
+          button.dataset.anchorVisible = String(projected.z > -1 && projected.z < 1 && Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1);
+        }
         projected.copy(WORLD_POINTS[id]);
         projected.y += world.labelOffsets[id] + landmarks[index].lift;
         projected.project(camera);
@@ -657,8 +660,8 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
         button.style.opacity = visibleLabel ? (subdued ? '.28' : priorityProject === id && (focusedProject !== null || selectedDistance < 2.2) ? '1' : compact ? '.82' : '.9') : '0';
         button.style.pointerEvents = visibleLabel ? 'auto' : 'none';
         button.style.zIndex = priorityProject === id ? '5' : '3';
-        button.tabIndex = visibleLabel ? 0 : -1;
-        button.setAttribute('aria-hidden', visibleLabel ? 'false' : 'true');
+        if (button.tabIndex !== (visibleLabel ? 0 : -1)) button.tabIndex = visibleLabel ? 0 : -1;
+        if (button.ariaHidden !== String(!visibleLabel)) button.ariaHidden = String(!visibleLabel);
       });
     };
 
@@ -676,20 +679,20 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
     const resize = () => {
       // Changing a WebGL drawing buffer clears it. Keep the frozen frame intact
       // during scroll locking or viewport changes, and resize when it resumes.
-      if (detailProjectRef.current) { resizePending = true; return; }
+      if (suspendedRef.current) { resizePending = true; return; }
       const rect = { width: host.clientWidth, height: host.clientHeight };
       if (rect.width < 2 || rect.height < 2) return;
       width = Math.max(1, Math.round(rect.width));
       height = Math.max(1, Math.round(rect.height));
       compact = width < 700;
       host.dataset.compact = compact ? 'true' : 'false';
-      // Preserve Retina edges on the sculptures. Soft atmosphere and shadow
-      // updates have their own budgets instead of lowering the whole canvas.
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      if (pixelRatio !== renderer.getPixelRatio()) {
-        renderer.setPixelRatio(pixelRatio);
-        atmosphere.setPixelRatio(pixelRatio);
+      const pixelRatio = scenePixelRatio(width, height, window.devicePixelRatio || 1);
+      const canvas = renderer.domElement;
+      if (canvas.width !== Math.floor(width * pixelRatio) || canvas.height !== Math.floor(height * pixelRatio)
+          || pixelRatio !== renderer.getPixelRatio()) {
+        renderer.setDrawingBufferSize(width, height, pixelRatio);
       }
+      atmosphere.setPixelRatio(pixelRatio);
       travelTrail.setPixelRatio(pixelRatio);
       comet.setPixelRatio(pixelRatio);
       const hostRect = host.getBoundingClientRect();
@@ -705,7 +708,6 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
           bottom: bottom + 12,
         }] : [];
       });
-      renderer.setSize(width, height, false);
       camera.aspect = width / height;
       baseFov = compact ? 54 : width / height < 1.15 ? 47 : 41;
       camera.fov = baseFov + boost * 6;
@@ -733,7 +735,7 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
 
     const render = (now: number) => {
       frame = 0;
-      if (disposed || !visible || !documentVisible || detailProjectRef.current) return;
+      if (disposed || !visible || !documentVisible || suspendedRef.current) return;
       // Fully faded out below the fold: stop drawing until the page scrolls back.
       if (exitProgress >= .999 && !forceDraw) return;
       rendering = true;
@@ -922,7 +924,7 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
       const themeBlending = sceneTheme.update(dt);
       repoSignals.update(dt, animate);
       const raisingFlags = logbook.update(dt, animate);
-      const canSpawnComet = !focusedProject && !detailProjectRef.current && !touringRef.current && exitProgress < .3;
+      const canSpawnComet = !focusedProject && !touringRef.current && exitProgress < .3;
       const cometEvent = comet.update(dt, animate, canSpawnComet, world.explorer.position, boost > .4);
       if (cometEvent) {
         pursuing = false;
@@ -938,9 +940,11 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
       const cameraStamp = [camera.position.x, camera.position.y, camera.position.z, controls.target.x, controls.target.y, controls.target.z].join(',');
       if (cameraStamp !== lastCameraStamp) {
         lastCameraStamp = cameraStamp;
-        host.dataset.cameraAzimuth = controls.getAzimuthalAngle().toFixed(3);
-        host.dataset.cameraPolar = controls.getPolarAngle().toFixed(3);
-        host.dataset.cameraDistance = controls.getDistance().toFixed(2);
+        if (import.meta.env.DEV) {
+          host.dataset.cameraAzimuth = controls.getAzimuthalAngle().toFixed(3);
+          host.dataset.cameraPolar = controls.getPolarAngle().toFixed(3);
+          host.dataset.cameraDistance = controls.getDistance().toFixed(2);
+        }
         labelsDirty = true;
       }
       if (labelsDirty) {
@@ -968,10 +972,7 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
         }
       }
       if (shouldDraw) {
-        // The light is fixed. Reuse its shadow map between 30 Hz updates while
-        // the camera and explorer can render at 60 Hz; refresh immediate changes
-        // in paused motion so no stale shadow survives an on-demand redraw.
-        if (forceDraw || !animate || now - lastShadowTime >= 1000 / 30 - 2) {
+        if (shouldRefreshShadows(now - lastShadowTime, interactive, forceDraw || !animate)) {
           renderer.shadowMap.needsUpdate = true;
           lastShadowTime = now;
         }
@@ -1048,14 +1049,15 @@ export function ExplorationScene({ destination, selectedProject, detailProject, 
     };
 
     const scheduleFrame = () => {
-      if (disposed || frame || !visible || !documentVisible || detailProjectRef.current) return;
+      if (disposed || frame || !visible || !documentVisible || suspendedRef.current) return;
       frame = requestAnimationFrame(render);
     };
     const wake = () => {
-      // Keep the last sharp frame while the modal owns interaction. Reuse this
-      // renderer and resume from the same camera position when it closes.
-      if (detailProjectRef.current) {
+      // Keep the last frame and camera while another section or dialog is active.
+      if (suspendedRef.current) {
         stop();
+        silence();
+        soundEffects.stopComet();
         if (import.meta.env.DEV) host.dataset.renderState = 'suspended';
         return;
       }

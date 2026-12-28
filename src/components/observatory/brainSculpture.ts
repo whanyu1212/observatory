@@ -28,7 +28,9 @@ function smoothMax(a: number, b: number, k: number) {
 }
 
 function cerebrumGeometry() {
-  const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 40).deleteAttribute('normal').deleteAttribute('uv'));
+  // Keep the silhouette smooth at the closest orbit. The fragment shader
+  // supplies the finer folds independently of the mesh density.
+  const geometry = mergeVertices(new THREE.IcosahedronGeometry(1, 20).deleteAttribute('normal').deleteAttribute('uv'));
   const position = geometry.getAttribute('position');
   const crease = new Float32Array(position.count);
   const direction = new THREE.Vector3();
@@ -52,7 +54,7 @@ function cerebrumGeometry() {
 /** A ridged, two-lobed cerebellum tucked under the back of the cerebrum. */
 function cerebellumGeometry() {
   const halves = [-1, 1].map(side => {
-    const half = new THREE.SphereGeometry(1, 48, 32);
+    const half = new THREE.SphereGeometry(1, 24, 20);
     const position = half.getAttribute('position');
     const point = new THREE.Vector3();
     for (let index = 0; index < position.count; index++) {

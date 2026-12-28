@@ -6,8 +6,6 @@
    .playground-world keeps the overlaid labels and camera toolbar at full opacity. */
 [data-exploration-world] canvas { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 76px, #000 calc(100% - 104px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 76px, #000 calc(100% - 104px), transparent 100%); }
 .playground-intro { position: relative; z-index: 2; pointer-events: none; padding: 28px 0 0 clamp(24px,4vw,64px); width: fit-content; }
-.observatory[data-motion="on"] .playground[data-ready="false"] .playground-intro { opacity: 0; transform: translateY(12px); }
-.observatory[data-motion="on"] .playground[data-ready="true"] .playground-intro { transition: opacity .55s ease-out, transform .55s ease-out; }
 .playground-kicker { color: var(--obs-muted); display: flex; align-items: center; gap: 8px; }
 .playground-kicker span { width: 5px; height: 5px; border-radius: 50%; background: var(--obs-accent); }
 .playground-intro h1 { margin: 14px 0 14px; font-size: clamp(42px,4.2vw,65px); line-height: .97; letter-spacing: -.065em; font-weight: 500; }
@@ -31,14 +29,14 @@
 .playground-actions { display: flex; gap: 8px; }
 .playground-actions button { background: #172423f5; color: var(--obs-ink); border: 0; border-radius: 5px; padding: 11px 14px; display: flex; align-items: center; gap: 9px; font-size: 11px; }
 .playground-actions button:hover, .playground-actions button[aria-expanded='true'] { color: var(--obs-accent); background: #23342df5; }
-.playground-menu { position: absolute; z-index: 7; bottom: 75px; right: clamp(24px,4vw,64px); width: 300px; max-width: calc(100% - 32px); max-height: min(520px, calc(100% - 140px)); overflow-y: auto; overscroll-behavior: contain; background: #111e1df5; border-radius: 10px; padding: 12px; box-shadow: 0 16px 80px #0008; backdrop-filter: blur(24px); }
+.playground-menu { position: absolute; z-index: 7; bottom: 75px; right: clamp(24px,4vw,64px); width: 300px; max-width: calc(100% - 32px); max-height: min(520px, calc(100% - 140px)); overflow-y: auto; overscroll-behavior: contain; background: #111e1dfa; border-radius: 10px; padding: 12px; box-shadow: 0 16px 80px #0008; }
 .playground-menu-heading { display: flex; align-items: center; justify-content: space-between; color: var(--obs-muted); padding: 3px 9px 10px; }
 .playground-menu-heading button,.playground-discovery-top button { border: 0; color: var(--obs-muted); background: none; padding: 5px; display: flex; }
 .playground-menu > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 10px; color: var(--obs-ink); background: none; border: 0; border-radius: 4px; text-align: left; font-size: 12px; }
 .playground-menu > button:hover { background: #d9f99112; }
 .playground-menu > button span:first-child { color: #8caa80; }
 .playground-menu > button svg { margin-left: auto; color: var(--obs-accent); }
-.playground-discovery { position: absolute; z-index: 5; right: clamp(24px,4vw,64px); bottom: 86px; width: 350px; max-width: calc(100% - 40px); border-radius: 12px; padding: 20px; background: linear-gradient(140deg,#21312cf5,#101a1af5); backdrop-filter: blur(24px); box-shadow: 0 16px 70px #0007; }
+.playground-discovery { position: absolute; z-index: 5; right: clamp(24px,4vw,64px); bottom: 86px; width: 350px; max-width: calc(100% - 40px); border-radius: 12px; padding: 20px; background: linear-gradient(140deg,#21312cfa,#101a1afa); box-shadow: 0 16px 70px #0007; }
 .playground-discovery-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
 .playground-discovery-top > span { display: flex; align-items: center; gap: 7px; color: var(--obs-accent); font-size: 8px; }
 .playground-discovery h2 { font-size: 29px; letter-spacing: -.05em; font-weight: 500; }

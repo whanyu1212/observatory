@@ -31,7 +31,10 @@ function SectionLoading({ label }: { label: string }) {
 }
 
 export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
-  const [section, setSection] = useState<Section>('overview');
+  // Server-render the overview copy, but wait for the initial hash before
+  // requesting Three.js. Direct links to the other sections never need it.
+  const [route, setSection] = useState<Section | null>(null);
+  const section = route ?? 'overview';
   const [direction, setDirection] = useState<Direction>('orbital');
   const [projectPanel, setProjectPanel] = useState<ProjectId | null>(null);
   const [motionChoice, setMotionChoice] = useState<boolean | null>(null);
@@ -44,7 +47,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
   useEffect(() => { loadProgress(); }, []);
   const contentRef = useRef<HTMLDivElement>(null);
   const motionEnabled = motionChoice ?? !reducedMotion;
-  const backgroundMotionEnabled = motionEnabled && projectPanel === null;
+  const backgroundMotionEnabled = motionEnabled && projectPanel === null && !paletteOpen;
   const toggleMotion = () => {
     const next = !motionEnabled;
     setMotionChoice(next);
@@ -193,7 +196,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
       <main id="portfolio-content" className="obs-main">
         <div ref={contentRef} className="obs-content-focus" tabIndex={-1}>
         <div hidden={section !== 'overview'}>
-          <Playground repoStats={repoStats} panelProject={projectPanel} active={section === 'overview'} motionEnabled={motionEnabled && section === 'overview'} onToggleMotion={toggleMotion} onViewProject={openProject} command={worldCommand} />
+          <Playground repoStats={repoStats} panelProject={projectPanel} active={route === 'overview'} paletteOpen={paletteOpen} motionEnabled={motionEnabled && section === 'overview'} onToggleMotion={toggleMotion} onViewProject={openProject} command={worldCommand} />
         </div>
         {section === 'experience' && (
           <Suspense fallback={<SectionLoading label="experience" />}>

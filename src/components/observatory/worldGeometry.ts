@@ -123,23 +123,27 @@ function irregularIsland(
   island.add(cap);
 
   // The fragments orbit as one restrained cluster, reinforcing that each island is free-floating.
-  const fragments = new THREE.Group();
-  fragments.position.y = -0.28;
+  const pieces: THREE.BufferGeometry[] = [];
+  const transform = new THREE.Object3D();
   const fragmentCount = rx < 1.5 ? 2 : 3;
   for (let index = 0; index < fragmentCount; index += 1) {
     const angle = islandNoise(seed + 20, index) * Math.PI * 2;
     const distance = Math.max(rx, rz) * (1.04 + islandNoise(seed + 22, index) * 0.18);
-    const fragment = mesh(fragmentGeometries[(seed + index) % fragmentGeometries.length], rockMaterial);
-    fragment.position.set(
+    const shape = fragmentGeometries[(seed + index) % fragmentGeometries.length];
+    transform.position.set(
       Math.cos(angle) * distance,
       -0.15 - islandNoise(seed + 26, index) * 0.85,
       Math.sin(angle) * distance,
     );
     const size = 0.14 + islandNoise(seed + 24, index) * 0.12;
-    fragment.scale.set(size * 1.25, size * (0.7 + islandNoise(seed + 28, index) * 0.65), size * 0.85);
-    fragment.rotation.set(angle * 0.3, angle, angle * 0.18);
-    fragments.add(fragment);
+    transform.scale.set(size * 1.25, size * (0.7 + islandNoise(seed + 28, index) * 0.65), size * 0.85);
+    transform.rotation.set(angle * 0.3, angle, angle * 0.18);
+    transform.updateMatrix();
+    pieces.push(shape.clone().applyMatrix4(transform.matrix));
   }
+  // One pickable mesh per orbit, including all of its tiny satellites.
+  const fragments = mesh(mergeGeometries(pieces), rockMaterial);
+  fragments.position.y = -0.28;
   fragments.userData.spinY = (seed % 2 ? -1 : 1) * (0.025 + islandNoise(seed, 45) * 0.018);
   fragments.userData.bobAmplitude = 0.035;
   fragments.userData.bobSpeed = 0.45 + islandNoise(seed, 46) * 0.25;

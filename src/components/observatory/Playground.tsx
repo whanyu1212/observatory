@@ -26,13 +26,14 @@ interface Props {
   repoStats: RepoStatsMap;
   panelProject: ProjectId | null;
   active: boolean;
+  paletteOpen: boolean;
   motionEnabled: boolean;
   onToggleMotion: () => void;
   onViewProject: (id: ProjectId) => void;
   command: WorldCommand | null;
 }
 
-export function Playground({ repoStats, panelProject, active, motionEnabled, onToggleMotion, onViewProject, command }: Props) {
+export function Playground({ repoStats, panelProject, active, paletteOpen, motionEnabled, onToggleMotion, onViewProject, command }: Props) {
   const [destination, setDestination] = useState<ProjectId | null>(null);
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [arrived, setArrived] = useState<ProjectId | null>(null);
@@ -171,7 +172,8 @@ export function Playground({ repoStats, panelProject, active, motionEnabled, onT
   // With motion paused nothing moves on by itself; the visitor steps through with Next stop.
   const dwellLeft = useRef(TOUR_DWELL);
   useEffect(() => { dwellLeft.current = TOUR_DWELL; }, [tour?.stop]);
-  const dwelling = Boolean(tour && motionEnabled && !tour.paused && arrived === tourStop && !panelProject && !receded);
+  const suspended = !active || paletteOpen || panelProject !== null;
+  const dwelling = Boolean(tour && motionEnabled && !tour.paused && arrived === tourStop && !suspended && !receded);
   useEffect(() => {
     if (!dwelling) return;
     const started = performance.now();
@@ -218,7 +220,7 @@ export function Playground({ repoStats, panelProject, active, motionEnabled, onT
   const project = arrived ? projects[arrived] : null;
   const onTour = tour !== null && arrived === tourStop;
 
-  return <section ref={sectionRef} className="playground" aria-label="Explore Hanyu's world" data-ready={ready}>
+  return <section ref={sectionRef} className="playground" aria-label="Explore Hanyu's world">
     <div className="playground-intro">
       <p className="obs-mono playground-kicker"><span /> HANYU'S SMALL UNIVERSE</p>
       <h1>Follow your<br /><span>curiosity.</span></h1>
@@ -237,8 +239,9 @@ export function Playground({ repoStats, panelProject, active, motionEnabled, onT
     </aside>
 
     <div className="playground-world">
+      {/* Once built, retain the camera and renderer across section changes. */}
       <Suspense fallback={<div className="playground-loading" role="status">Assembling a little universe…</div>}>
-        <ExplorationScene destination={destination} selectedProject={arrived} detailProject={panelProject} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />
+        {(active || ready) && <ExplorationScene destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
       </Suspense>
     </div>
 
