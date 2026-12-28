@@ -27,6 +27,7 @@ export type WorldRequest = { kind: 'fly'; id: ProjectId } | { kind: 'tour' };
 export type WorldCommand = WorldRequest & { seq: number };
 
 interface Props {
+  skyRef: React.RefObject<HTMLDivElement | null>;
   repoStats: RepoStatsMap;
   panelProject: ProjectId | null;
   active: boolean;
@@ -37,7 +38,7 @@ interface Props {
   command: WorldCommand | null;
 }
 
-export function Playground({ repoStats, panelProject, active, paletteOpen, motionEnabled, onToggleMotion, onViewProject, command }: Props) {
+export function Playground({ skyRef, repoStats, panelProject, active, paletteOpen, motionEnabled, onToggleMotion, onViewProject, command }: Props) {
   const [destination, setDestination] = useState<ProjectId | null>(null);
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [arrived, setArrived] = useState<ProjectId | null>(null);
@@ -272,7 +273,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     <div className="playground-world">
       {/* Once built, retain the camera and renderer across section changes. */}
       <Suspense fallback={<div className="playground-loading" role="status">Assembling a little universe…</div>}>
-        {(active || ready) && <ExplorationScene destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} routeRevision={routeRevision} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onChoose={go} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
+        {(active || ready) && <ExplorationScene skyRef={skyRef} destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} routeRevision={routeRevision} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onChoose={go} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
       </Suspense>
     </div>
 

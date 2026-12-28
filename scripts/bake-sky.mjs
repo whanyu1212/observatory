@@ -26,7 +26,10 @@ function clouds(x, y, octaves = 7) {
 }
 const bell = x => Math.exp(-x * x);
 
-async function bake(width, height, mobile) {
+// Keep the original framing in the central crop. One turn spans 1.5 screens.
+// The extra sky above and below covers pitch and translation during a flight.
+async function bake(viewWidth, viewHeight, mobile) {
+  const width = viewWidth * 1.5, height = viewHeight * 1.25;
   const pixels = new Float32Array(width * height * 3);
   const density = new Float32Array(width * height);
   // Project a tilted, two-arm spiral into the open space between the controls.
@@ -36,8 +39,10 @@ async function bake(width, height, mobile) {
   const cos = Math.cos(angle), sin = Math.sin(angle);
   for (let j = 0; j < height; j++) {
     for (let i = 0; i < width; i++) {
-      const u = i / width, v = j / height;
-      const x = u * width / height, y = v;
+      const u = (i + .5) / viewWidth - .25, v = (j + .5) / viewHeight - .125;
+      // Feather both ends into the same dark channel of interstellar space.
+      const fade = smooth(Math.min(1, Math.min(u + .25, 1.25 - u) * 5.5));
+      const x = u * viewWidth / viewHeight, y = v;
       const n = clouds(x * 4, y * 4);
       const w = clouds(7 * x + 1.8 * n, 7 * y - n);
       const f = clouds(26 * x + w * 2, 26 * y + n * 3);
@@ -47,17 +52,18 @@ async function bake(width, height, mobile) {
       const lane = rim - .83 + turbulence + (u - .5) * .19;
       const clear = mobile ? .2 + .8 * smooth(Math.min(1, v * 2)) :
         1 - .94 * bell((u - .084) / .205) * bell((v - .19) / .205);
-      const pool = clear * (.4 + .8 * bell((u - .04) / .21) + .76 * bell((u - .98) / .18));
-      const gas = pool * (.34 * bell(lane / .23) + .48 * bell(lane / .084)
-        + .31 * bell((lane - .042) / .017)) * Math.max(.1, .77 + f + w * .89 + n);
-      const veil = clear * (.21 + .4 * n + .16 * f) * bell((rim - .71) / .58);
+      const pool = fade * clear * (.4 + .8 * bell((u - .04) / .21) + .76 * bell((u - .98) / .18));
+      const gas = 1.36 * Math.tanh(pool * (.34 * bell(lane / .23) + .48 * bell(lane / .084)
+        + .31 * bell((lane - .042) / .017)) * Math.max(.1, .77 + f + w * .89 + n) / 1.36);
+      const veil = fade * clear * (.21 + .4 * n + .16 * f) * bell((rim - .71) / .58);
       const cold = .5 + .5 * Math.cos(6.2 * u + 6 * v + .87 * n + .4);
-      const bright = Math.max(0, gas - .62) ** 1.6;
+      // These clouds can rotate behind any model, so roll off the highlights.
+      const bright = .32 * Math.max(0, gas - .62) ** 1.6;
       let r = 4 + 24 * veil + (95 - cold * 71) * gas + bright * 103;
       let g = 9 + 43 * veil + (48 + cold * 69) * gas + bright * 76;
       let b = 21 + 81 * veil + (137 + cold * 10) * gas + bright * 80;
 
-      const dx = (u - cx) / radius, dy = (v - cy) * height / (width * radius);
+      const dx = (u - cx) / radius, dy = (v - cy) * viewHeight / (viewWidth * radius);
       const gx = dx * cos - dy * sin, gy = (dx * sin + dy * cos) * 4.3;
       const d = Math.hypot(gx, gy);
       let stars = 0;
@@ -109,12 +115,12 @@ async function bake(width, height, mobile) {
   }
   for (const [u, v, scale, color] of [[.282, .268, 2.2, 1], [.612, .086, 1.5, 2], [.085, .475, 1.8, 0],
     [.717, .176, 1.9, 1], [.943, .352, 2.4, 0], [.384, .74, 1.3, 1], [.806, .7, 1.7, 2]]) {
-    star(Math.round(u * width), Math.round(v * height), scale, 245, palette[color], true);
+    star(Math.round((u + .25) * viewWidth), Math.round((v + .125) * viewHeight), scale, 245, palette[color], true);
   }
   const data = Buffer.from(new Uint8ClampedArray(pixels));
   const name = mobile ? 'spiral-mobile' : 'spiral';
   await sharp(data, { raw: { width, height, channels: 3 } })
     .webp({ quality: mobile ? 85 : 88, effort: 6 }).toFile('public/backgrounds/' + name + '.webp');
 }
-await bake(2160, 1440, false);
-await bake(800, 1600, true);
+await bake(1920, 1280, false);
+await bake(760, 1520, true);

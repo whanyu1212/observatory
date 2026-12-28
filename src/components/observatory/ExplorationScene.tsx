@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { projects, type ProjectId } from './curiosity';
 import { buildWorld, WORLD_POINTS, WORLD_BOUNDS, SECRET_CORRIDOR, SIGNAL_BUOY } from './worldGeometry';
 import { easeLabelOffset, orbitDamping, scenePixelRatio, shouldRefreshShadows } from './renderBudget';
+import { skyTransform } from './skyParallax';
 import { createCameraJourney } from './cameraJourney';
 import { createTravelTrail } from './travelTrail';
 import { createLandmarkReactions } from './landmarkReactions';
@@ -30,6 +31,7 @@ import { $audioEnabled } from '@/stores/osStore';
 import { $theme, type SpectrumTheme } from '@/stores/osStore';
 
 export type ExplorationSceneProps = {
+  skyRef: React.RefObject<HTMLDivElement | null>;
   destination: ProjectId | null;
   selectedProject: ProjectId | null;
   suspended: boolean;
@@ -136,7 +138,7 @@ function ProjectButton({ id, stats, buttonRef, onChoose, onLook }: {
   );
 }
 
-export function ExplorationScene({ destination, selectedProject, suspended, hiddenProjects, repoStats, charted, routeRevision, daylight, onCometCaught, onCometMissed, touring, navigationRequest, motionEnabled, onChoose, onArrive, onDepart, onReady }: ExplorationSceneProps) {
+export function ExplorationScene({ skyRef, destination, selectedProject, suspended, hiddenProjects, repoStats, charted, routeRevision, daylight, onCometCaught, onCometMissed, touring, navigationRequest, motionEnabled, onChoose, onArrive, onDepart, onReady }: ExplorationSceneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef(new Map<ProjectId, HTMLButtonElement>());
   const navigateRef = useRef<(id: ProjectId) => void>(() => undefined);
@@ -1016,7 +1018,16 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
         } else onCometMissedRef.current();
       }
       glows.update(dt, animate);
-      if (lastCameraPosition.distanceToSquared(camera.position) > 1e-12 || lastCameraTarget.distanceToSquared(controls.target) > 1e-12) {
+      const cameraMoved = lastCameraPosition.distanceToSquared(camera.position) > 1e-12
+        || lastCameraTarget.distanceToSquared(controls.target) > 1e-12;
+      // Update only on a changed view or a forced redraw (including a remounted
+      // overview). Use the orbit pose before the temporary page-scroll offset.
+      const sky = skyRef.current;
+      if (sky && animate && (cameraMoved || forceDraw)) {
+        sky.style.transform = skyTransform(controls.getAzimuthalAngle(), controls.getPolarAngle(),
+          controls.getDistance(), controls.target, homeDirection, homeDistance, homeTarget);
+      }
+      if (cameraMoved) {
         lastCameraPosition.copy(camera.position);
         lastCameraTarget.copy(controls.target);
         if (import.meta.env.DEV) {
@@ -1111,6 +1122,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       },
       reset: () => {
         journey.discard();
+        if (skyRef.current) skyRef.current.style.transform = '';
         controls.target0.copy(homeTarget);
         controls.position0.copy(homeTarget).addScaledVector(homeDirection, homeDistance);
         controls.zoom0 = 1;

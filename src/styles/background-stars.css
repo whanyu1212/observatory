@@ -52,35 +52,27 @@
   inset: 0 0 auto;
   height: clamp(820px, 110svh, 1080px);
   opacity: 1;
-  mask-image: linear-gradient(#000 78%, transparent);
 }
-.obs-starfield--universe .obs-starfield__veil {
-  display: none;
-}
-.obs-starfield--universe .obs-starfield__texture {
-  background-image: url('/starfield-dense.svg');
-  background-position: 13% 7%;
-  background-size: 680px 560px;
-  opacity: .24;
-}
-.obs-starfield--universe .obs-starfield__texture::after {
-  left: 58%;
-  top: 14%;
-  background: #e7efff;
-}
+/* A single composited strip with a half-turn of overscan on either side.
+   The vertical bleed covers the full tilt range. See skyTransform. */
 .obs-cosmic-clouds {
   position: absolute;
-  inset: 0;
-  /* The middle stays clear for the islands and the visitor's golden route.
-     Anchor the spiral above the camera, even on wide and shallow screens. */
-  background:
-    radial-gradient(ellipse 345px 154px at 112px 304px, color-mix(in srgb, var(--obs-bg) 75%, transparent) 10%, transparent 95%),
-    linear-gradient(90deg, color-mix(in srgb, var(--obs-bg) 48%, transparent), transparent 24%, transparent 80%, color-mix(in srgb, var(--obs-bg) 42%, transparent)),
-    linear-gradient(180deg, transparent 64%, var(--obs-bg) 98%),
-    url('/backgrounds/spiral.webp') center / 100% 100% no-repeat;
-  opacity: .84;
+  inset: -12.5% -75%;
+  background: var(--obs-bg) url('/backgrounds/spiral.webp') center / 60% 100% repeat-x;
 }
+.obs-starfield--universe.is-moving .obs-cosmic-clouds { will-change: transform; }
 
+/* Keep the contrast behind the copy and the playable area fixed as brighter
+   parts of the galaxy pass through. */
+.obs-starfield--universe .obs-starfield__veil {
+  z-index: 1;
+  opacity: 1;
+  background:
+    radial-gradient(ellipse 360px 245px at 112px 244px, color-mix(in srgb, var(--obs-bg) 80%, transparent) 36%, transparent 96%),
+    radial-gradient(ellipse 51% 35% at 50% 55%, color-mix(in srgb, var(--obs-bg) 45%, transparent), transparent),
+    linear-gradient(90deg, color-mix(in srgb, var(--obs-bg) 48%, transparent), transparent 24%, transparent 80%, color-mix(in srgb, var(--obs-bg) 42%, transparent)),
+    linear-gradient(180deg, color-mix(in srgb, var(--obs-bg) 16%, transparent) 64%, var(--obs-bg) 98%);
+}
 .obs-starfield--map { inset: 4% 2%; opacity: 1; }
 .obs-starfield--map .obs-starfield__veil { display: none; }
 .obs-starfield--map .obs-starfield__texture {
@@ -91,12 +83,13 @@
 
 @media (max-width: 700px) {
   .obs-starfield__veil { opacity: .36; }
-  .obs-starfield--universe .obs-starfield__texture { background-size: 760px 625px; }
   .obs-starfield--universe { height: 1030px; }
   .obs-cosmic-clouds {
+    background-image: url('/backgrounds/spiral-mobile.webp');
+  }
+  .obs-starfield--universe .obs-starfield__veil {
     background:
-      linear-gradient(180deg, transparent 65%, var(--obs-bg) 92%),
-      url('/backgrounds/spiral-mobile.webp') center / 100% 100% no-repeat;
-    opacity: .7;
+      radial-gradient(ellipse 76% 20% at 18% 19%, color-mix(in srgb, var(--obs-bg) 85%, transparent) 48%, transparent),
+      linear-gradient(180deg, color-mix(in srgb, var(--obs-bg) 30%, transparent) 29%, color-mix(in srgb, var(--obs-bg) 48%, transparent) 56%, var(--obs-bg) 92%);
   }
 }

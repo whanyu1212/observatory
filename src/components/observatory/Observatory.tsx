@@ -47,6 +47,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
   const audioOn = useStore($audioEnabled);
   const auroraUnlocked = useStore($auroraUnlocked);
   useEffect(() => { loadProgress(); }, []);
+  const skyRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const motionEnabled = motionChoice ?? !reducedMotion;
   const backgroundMotionEnabled = motionEnabled && projectPanel === null && !paletteOpen;
@@ -185,7 +186,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
   return (
     <div className="observatory" data-direction={direction} data-motion={motionEnabled ? 'on' : 'off'}>
       <BackgroundStars motionEnabled={backgroundMotionEnabled} />
-      {section === 'overview' && <BackgroundStars motionEnabled={backgroundMotionEnabled} variant="universe" />}
+      {section === 'overview' && <BackgroundStars motionEnabled={backgroundMotionEnabled} variant="universe" skyRef={skyRef} />}
       <MeteorShower motionEnabled={backgroundMotionEnabled} />
       <a href="#portfolio-content" className="obs-skip-link">Skip to content</a>
       <header className="obs-header">
@@ -201,7 +202,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
       <main id="portfolio-content" className="obs-main">
         <div ref={contentRef} className="obs-content-focus" tabIndex={-1}>
         <div hidden={section !== 'overview'}>
-          <Playground repoStats={repoStats} panelProject={projectPanel} active={route === 'overview'} paletteOpen={paletteOpen} motionEnabled={motionEnabled && section === 'overview'} onToggleMotion={toggleMotion} onViewProject={openProject} command={worldCommand} />
+          <Playground skyRef={skyRef} repoStats={repoStats} panelProject={projectPanel} active={route === 'overview'} paletteOpen={paletteOpen} motionEnabled={motionEnabled && section === 'overview'} onToggleMotion={toggleMotion} onViewProject={openProject} command={worldCommand} />
         </div>
         {section === 'experience' && (
           <Suspense fallback={<SectionLoading label="experience" />}>
