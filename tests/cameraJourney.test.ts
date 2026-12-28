@@ -91,12 +91,12 @@ test('a flight follows distance travelled, widens halfway and settles at the ori
   const destination = new Vector3(20, 2, -3);
   const radius = initial.distanceTo(initialTarget);
   journey.depart(destination, 20);
-  journey.update(.02, true, 20);
+  journey.update(.02, true, 0);
   assert.ok(position.distanceTo(initial) < 1e-9);
-  journey.update(.02, true, 10);
+  journey.update(.02, true, .5);
   assert.ok(target.distanceTo(initialTarget.lerp(destination, .5)) < 1e-9);
   assert.ok(position.distanceTo(target) > radius);
-  journey.update(.02, true, 0);
+  journey.update(.02, true, 1);
   assert.ok(target.distanceTo(destination) < 1e-9);
   assert.ok(Math.abs(position.distanceTo(target) - radius) < 1e-9);
   assert.equal(journey.active, false);
@@ -105,13 +105,13 @@ test('a flight follows distance travelled, widens halfway and settles at the ori
 test('retargeting mid-flight keeps the current framing and the first return pose', () => {
   const { position, target, journey, initial, initialTarget } = setup();
   journey.depart(new Vector3(6, 1, 3), 8);
-  journey.update(.02, true, 4);
+  journey.update(.02, true, .5);
   const atTurn = position.clone();
   const next = new Vector3(-7, 1, 8);
   journey.depart(next, 14);
-  journey.update(.02, true, 14);
+  journey.update(.02, true, 0);
   assert.ok(position.distanceTo(atTurn) < 1e-9);
-  journey.update(0, false, 10);
+  journey.update(0, false, .3);
   assert.equal(journey.active, false);
   assert.ok(target.distanceTo(next) < 1e-9);
   journey.focus(next, 16);
@@ -125,7 +125,7 @@ test('retargeting mid-flight keeps the current framing and the first return pose
 test('taking the controls during a flight stops automated movement', () => {
   const { position, journey } = setup();
   journey.depart(new Vector3(-8, 2, -2), 10);
-  journey.update(.02, true, 6);
+  journey.update(.02, true, .4);
   journey.interrupt();
   const stopped = position.clone();
   finish(journey);
@@ -153,6 +153,22 @@ test('a flight from a portrait overview starts without snapping to the old deskt
   position.copy(target).add(new Vector3(0, 0, 83));
   const start = position.clone();
   journey.depart(new Vector3(-9, 0, 12), 14);
-  journey.update(.016, true, 14);
+  journey.update(.016, true, 0);
   assert.ok(position.distanceTo(start) < 1e-9);
+});
+
+test('the flight itself reaches the reveal pose with no second zoom when the card opens', () => {
+  const { position, target, journey, initial } = setup();
+  const destination = new Vector3(-7, -.3, -41.1);
+  const reveal = new Vector3(-.3, .5, -.8).normalize();
+  journey.depart(destination, 45, 23, reveal);
+  journey.update(.016, true, .5, new Vector3(4, 6, 0));
+  assert.ok(target.y > destination.y);
+  journey.update(.016, true, 1);
+  assert.ok(position.distanceTo(destination.clone().addScaledVector(reveal, 23)) < 1e-9);
+  journey.focus(destination, 23, reveal);
+  assert.equal(journey.active, false);
+  journey.restore();
+  finish(journey);
+  assert.deepEqual(position, initial);
 });

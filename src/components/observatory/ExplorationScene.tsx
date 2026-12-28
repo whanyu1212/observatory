@@ -20,6 +20,7 @@ import { createUniverseAtmosphere } from './universeAtmosphere';
 import { SUN_POSITION, PLANET_POSITION, PLANET_CLEARANCE } from './celestialScenery';
 import { createSceneTheme } from './sceneTheme';
 import { createGlowSprites, type GlowSource } from './glowSprites';
+import { planFlight } from './flightPath';
 import { createFlightFeel } from './flightFeel';
 import { createRepoSignals } from './repoSignals';
 import { scrollExitProgress } from './scrollExit';
@@ -293,7 +294,6 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     });
     const reactions = createLandmarkReactions(world.group);
     const travelTrail = createTravelTrail(world.explorer);
-    scene.add(travelTrail.object);
     const pickableProjects = [...world.pickers.keys()];
     const hoverPickableProjects = [...world.hoverPickers.keys()];
     let hoveredProject: ProjectId | null = null;
@@ -311,7 +311,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       }),
     ));
     scene.add(constellation.object);
-    let legLength = 0;
+    let route: ReturnType<typeof planFlight> | null = null;
     const journey = createCameraJourney(camera.position, controls.target);
     let focusedProject: ProjectId | null = null;
     let arrivalReaction = 1;
@@ -326,6 +326,32 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       camera.position.copy(position);
       controls.update();
     };
+    const arrivalFrame = (id: ProjectId) => {
+      const point = WORLD_POINTS[id].clone();
+      point.y += 2.1;
+      const reveal = revealViews[id];
+      const right = reveal ? new THREE.Vector3().crossVectors(reveal.clone().negate(), camera.up).normalize()
+        : new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+      if (!compact) point.addScaledVector(right, THREE.MathUtils.clamp((1100 - width) / 140, 0, 3));
+      // Respect a visitor's closer zoom without zooming further on every leg.
+      const distance = Math.min(controls.getDistance(), compact ? 17 : 23);
+      if (compact) {
+        // Reserve a typical card's space on approach. Once mounted, measure
+        // its actual top so longer descriptions still leave the model clear.
+        const hostBounds = host.getBoundingClientRect();
+        const card = host.closest('.playground')?.querySelector('.playground-discovery')?.getBoundingClientRect();
+        const toolbar = host.querySelector('.world-camera-toolbar')?.getBoundingClientRect();
+        if (toolbar && hostBounds.height > 0) {
+          const cardTop = card?.top ?? hostBounds.bottom - 290;
+          const bandCenter = (toolbar.bottom + cardTop) / 2 - hostBounds.top;
+          const lift = THREE.MathUtils.clamp(1 - 2 * bandCenter / hostBounds.height, -0.6, 0.6);
+          const forward = reveal ? reveal.clone().negate() : new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+          const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+          point.addScaledVector(up, -lift * distance * Math.tan(THREE.MathUtils.degToRad(baseFov) / 2));
+        }
+      }
+      return { point, reveal, distance };
+    };
     focusRef.current = id => {
       if (id === focusedProject) return;
       focusedProject = id;
@@ -333,30 +359,8 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       if (id) {
         arrivalReaction = 0;
         reactions.arrive(id);
-        const point = WORLD_POINTS[id].clone();
-        point.y += 2.1;
-        // Keep the selected sculpture beside the discovery card on narrower desktops.
-        // A reveal view has its own right-hand side; otherwise use the current camera's.
-        const reveal = revealViews[id];
-        const right = reveal ? new THREE.Vector3().crossVectors(reveal.clone().negate(), camera.up).normalize() : new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-        if (!compact) point.addScaledVector(right, THREE.MathUtils.clamp((1100 - width) / 140, 0, 3));
-        // Phones frame the island closer: only a narrow band of canvas is left clear.
-        const distance = THREE.MathUtils.clamp(controls.getDistance() * 0.76, controls.minDistance, compact ? 17 : 23);
-        if (compact) {
-          // On phones the discovery card covers the lower canvas and the camera
-          // toolbar the upper; aim so the island sits in the clear band between.
-          const hostBounds = host.getBoundingClientRect();
-          const card = host.closest('.playground')?.querySelector('.playground-discovery')?.getBoundingClientRect();
-          const toolbar = host.querySelector('.world-camera-toolbar')?.getBoundingClientRect();
-          if (card && toolbar && hostBounds.height > 0) {
-            const bandCenter = (toolbar.bottom + card.top) / 2 - hostBounds.top;
-            const lift = THREE.MathUtils.clamp(1 - 2 * bandCenter / hostBounds.height, -0.6, 0.6);
-            const forward = reveal ? reveal.clone().negate() : new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-            const up = new THREE.Vector3().crossVectors(right, forward).normalize();
-            point.addScaledVector(up, -lift * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-          }
-        }
-        journey.focus(point, distance, revealViews[id]);
+        const { point, reveal, distance } = arrivalFrame(id);
+        journey.focus(point, distance, reveal);
       } else if (!journey.flying) {
         // Leave the tenth project readable. Its first dismissal unveils the whole map.
         if (constellation.complete) {
@@ -462,7 +466,9 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     const glows = createGlowSprites(renderer, glowSources);
     scene.add(glows.object);
     const flight = createFlightFeel(world.explorer, accent);
-    scene.add(flight.object);
+    const flightEffects = new THREE.Group();
+    flightEffects.add(travelTrail.object, flight.object);
+    scene.add(flightEffects);
     // The third comet caught turns the explorer's wake comet-blue.
     const unsubscribeCometWake = $cometWakeUnlocked.subscribe(unlocked => flight.setCometWake(unlocked));
 
@@ -508,6 +514,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     let targetProject: ProjectId | null = null;
     let arrivedAt: ProjectId | null = null;
     const forwardAxis = new THREE.Vector3(1, 0, 0);
+    const attitude = new THREE.Euler(0, 0, 0, 'YXZ');
     const explorerTargetQuat = new THREE.Quaternion();
     // The explorer's unbanked orientation; flight feel adds bank and pitch on top.
     const headingQuat = world.explorer.quaternion.clone();
@@ -563,6 +570,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
 
     const setWaypoint = (id: ProjectId) => {
       pursuing = false;
+      route = null;
       targetProject = id;
       target.copy(WORLD_POINTS[id]);
       // Park beside the landmark, never between it and the camera: step to the
@@ -577,13 +585,11 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         current.copy(target);
         world.explorer.position.set(current.x, current.y + 1.58, current.z);
       }
-      const destinationPoint = WORLD_POINTS[id];
-      if (current.distanceToSquared(target) > .01 && current.distanceTo(destinationPoint) >= ARRIVAL_RADIUS) {
+      if (current.distanceToSquared(target) > .01) {
         settleControls();
-        const aim = destinationPoint.clone();
-        aim.y += 2.1;
-        legLength = current.distanceTo(target);
-        journey.depart(aim, legLength);
+        const { point, distance, reveal } = arrivalFrame(id);
+        route = planFlight(current, target, PLANET_POSITION, PLANET_CLEARANCE, boost);
+        journey.depart(point, route.length, distance, reveal);
         arrivedAt = null;
       } else {
         if (journey.flying) journey.interrupt();
@@ -694,6 +700,10 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
             { left: 0, top: Math.max(0, rect.height - 62), right: 263 + Math.min(64, Math.max(24, rect.width * .04)), bottom: rect.height },
           ];
       occupied.push(...overlayBounds);
+      // Fade markers near the ship instead of moving them off their worlds.
+      if (route) projected.copy(world.explorer.position).project(camera);
+      const shipX = (projected.x * .5 + .5) * width;
+      const shipY = (.5 - projected.y * .5) * height;
       // Numbered mobile markers stay above their own island when they crowd.
       const verticalOffsets = compact ? [0, -28, 28, -56, 56, -84, 84] : [0, -36, 36, -72, 72, -108, 108];
       const horizontalOffsets = compact ? [0] : [0, 54, -54, 92, -92, 130, -130];
@@ -736,7 +746,8 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         const x = sourceX + offset.x;
         const y = sourceY + offset.y;
         button.style.transform = `translate3d(${x}px,${y}px,0) translate(-50%,-50%) scale(${scale})`;
-        const subdued = focusedProject !== null && focusedProject !== id && document.activeElement !== button;
+        const passing = route && Math.abs(shipX - x) < labelWidth / 2 + 45 && Math.abs(shipY - y) < labelHeight / 2 + 34;
+        const subdued = (passing || (focusedProject !== null && focusedProject !== id)) && document.activeElement !== button;
         button.style.opacity = visibleLabel ? (subdued ? '.28' : priorityProject === id && (focusedProject !== null || selectedDistance < 2.2) ? '1' : compact ? '.82' : '.9') : '0';
         button.style.pointerEvents = visibleLabel ? 'auto' : 'none';
         button.style.zIndex = priorityProject === id ? '5' : '3';
@@ -822,7 +833,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       // Fully faded out below the fold: stop drawing until the page scrolls back.
       if (exitProgress >= .999 && !forceDraw) return;
       rendering = true;
-      const interactive = orbitInput.active || journey.active || keys.size > 0 || activePointers.size > 0 || target.distanceToSquared(current) > .01 || now < interactiveUntil;
+      const interactive = !!route || orbitInput.active || journey.active || keys.size > 0 || activePointers.size > 0 || target.distanceToSquared(current) > .01 || now < interactiveUntil;
       // Match the display while the camera or ship is moving. Throttle only
       // the idle scene, avoiding uneven 60 Hz skips on 90/144 Hz displays.
       const frameInterval = 1000 / 30;
@@ -854,13 +865,25 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
           THREE.MathUtils.clamp(comet.head.position.z, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ),
         );
       }
-      // Shift boosts manual flight; long trips and comet chases boost on their own.
-      const wantsBoost = motionRef.current && (
+      const animate = motionRef.current;
+      if (!targetProject || move.lengthSq() > 0) route = null;
+      if (route) {
+        delta.copy(current);
+        route.update(current, dt, animate);
+        delta.subVectors(current, delta);
+        if (delta.lengthSq() > 1e-9) {
+          // Stay upright even on a steep climb or a U-turn. Flight feel adds bank.
+          const pitch = Math.atan2(delta.y, Math.hypot(delta.x, delta.z));
+          attitude.set(0, Math.atan2(-delta.z, delta.x), THREE.MathUtils.clamp(pitch, -.46, .46));
+          explorerTargetQuat.setFromEuler(attitude);
+        }
+      }
+      // Ease the existing engine, wake and FOV effects with the same arc.
+      const wantsBoost = animate && (route ? route.boost > .05 :
         (keys.has('shift') && move.lengthSq() > 0)
         || (move.lengthSq() === 0 && target.distanceToSquared(current) > 25)
-        || pursuing
-      );
-      boost = THREE.MathUtils.damp(boost, wantsBoost ? 1 : 0, wantsBoost ? 3 : 5, dt);
+        || pursuing);
+      boost = !animate ? 0 : route ? route.boost : THREE.MathUtils.damp(boost, wantsBoost ? 1 : 0, wantsBoost ? 3 : 5, dt);
       if (wantsBoost && !wasBoosting) soundEffects.playWhoosh();
       wasBoosting = wantsBoost;
       if (move.lengthSq() > 0) {
@@ -872,7 +895,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         current.y = THREE.MathUtils.damp(current.y, cruiseElevation(), 5, dt);
         target.copy(current);
         explorerTargetQuat.setFromUnitVectors(forwardAxis, direction.copy(move).normalize());
-      } else {
+      } else if (!route) {
         delta.subVectors(target, current);
         if (delta.lengthSq() > 0.01) {
           const distance = delta.length();
@@ -886,11 +909,12 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         }
       }
 
-      const animate = motionRef.current;
       arrivalReaction = animate ? Math.min(1, arrivalReaction + dt / 0.8) : 1;
       const greeting = Math.sin(arrivalReaction * Math.PI);
       const remaining = current.distanceTo(target);
-      journey.update(dt, animate, remaining <= .1 ? 0 : remaining);
+      const progress = route?.progress ?? 1;
+      journey.update(dt, animate, progress, route?.deviation);
+      if (progress === 1) route = null;
       // While the explorer moves, the view leans a third of the way toward it.
       if (animate && !journey.active && !targetProject && (move.lengthSq() > 0 || target.distanceToSquared(current) > .01)) {
         // Beyond the map's edge the view follows much more closely, or the explorer leaves the frame.
@@ -1017,7 +1041,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       // Wider worlds park the ship outside the manual arrival radius. At
       // that berth a neighbour can be closer than the chosen destination.
       const arrival = targetProject
-        ? (remaining <= .1 ? targetProject : null)
+        ? (!route && remaining <= .1 ? targetProject : null)
         : (nearestDistance < ARRIVAL_RADIUS ? nearest : null);
       if (arrival && !pursuing && forwardInput === 0 && rightInput === 0 && arrivedAt !== arrival) {
         arrivedAt = arrival;
@@ -1034,7 +1058,6 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       const themeBlending = sceneTheme.update(dt);
       repoSignals.update(dt, animate);
       const raisingFlags = logbook.update(dt, animate);
-      const progress = legLength > 0 ? THREE.MathUtils.clamp(1 - remaining / legLength, 0, 1) : 1;
       constellation.update(chartedRef.current, targetProject, progress, dt, animate, height, controls.getDistance());
       const canSpawnComet = !focusedProject && !touringRef.current && exitProgress < .3;
       const cometEvent = comet.update(dt, animate, canSpawnComet, world.explorer.position, boost > .4);
@@ -1177,7 +1200,8 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       focusedProject = targetProject = arrivedAt = null;
       hoveredProject = lookingAtRef.current = null;
       hoverPending = false;
-      legLength = boost = catchPulse = 0;
+      route = null;
+      boost = catchPulse = 0;
       arrivalReaction = 1;
       current.copy(launchPoint);
       target.copy(launchPoint);
@@ -1405,6 +1429,9 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     intersectionObserver.observe(host);
 
     resize();
+    // The wake, embers and streaks are hidden at rest. Queue their shaders
+    // alongside the initial scene so a first departure never has to start compilation.
+    void renderer.compileAsync(flightEffects, camera, scene);
     start();
     onReadyRef.current?.();
 
