@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { IslandIcon } from './IslandIcon';
 import { Download, Plus, X } from 'lucide-react';
 import { projects, type ProjectId } from './curiosity';
 import { islandPositions } from './islandPositions';
@@ -112,7 +113,8 @@ export function StarMap({ route, total, close, onNewRoute }: StarMapProps) {
         </g>
         {route.map((id, i) => <g key={id} transform={'translate(' + (i < 5 ? 72 : 533) + ' ' + (748 + i % 5 * 34) + ')'}>
           <text fontFamily="monospace" fontSize="21" fill="#e9c787">{number(i)}</text>
-          <text x="49" fontFamily="sans-serif" fontSize="26">{projects[id].name}</text>
+          <g transform="translate(40 -22)"><IslandIcon id={id} size={26} /></g>
+          <text x="78" fontFamily="sans-serif" fontSize="26">{projects[id].name}</text>
         </g>)}
         {!route.length && <text x="72" y="760" fontSize="28">Follow your curiosity.</text>}
       </svg>

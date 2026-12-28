@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { IslandIcon } from './IslandIcon';
 import { useStore } from '@nanostores/react';
-import { ArrowUpRight, AtSign, AudioLines, BookOpen, Briefcase, Copy, GitBranch, Home, Mail, MapPin, Palette, Pause, Play, Search, User, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUpRight, AtSign, AudioLines, BookOpen, Briefcase, Copy, GitBranch, Home, Mail, Palette, Pause, Play, Search, User, Volume2, VolumeX } from 'lucide-react';
 import { $audioEnabled, $theme } from '@/stores/osStore';
 import { $auroraUnlocked, loadProgress } from '@/stores/progressStore';
 import { soundEffects } from '@/components/effects/AudioEngine';
@@ -159,7 +160,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
         id: `fly-${id}`, group: 'Islands', label: `Fly to ${projects[id].name}`,
         hint: `${projects[id].tagline}${Array.isArray(charted) && charted.includes(id) ? ' · charted' : ''}`,
         keywords: [projects[id].tagline, trails.find(trail => trail.id === projects[id].trail)?.name ?? '', ...projects[id].stack, 'project', 'island'],
-        icon: <MapPin size={15} />, run: () => sendToWorld({ kind: 'fly', id }),
+        icon: <IslandIcon id={id} size={17} />, run: () => sendToWorld({ kind: 'fly', id }),
       })),
       { id: 'page-overview', group: 'Pages', label: 'Overview', hint: 'The universe', keywords: ['home', 'universe', 'world'], icon: <Home size={15} />, run: () => { navigate('overview'); window.scrollTo({ top: 0 }); } },
       { id: 'page-experience', group: 'Pages', label: 'Experience', hint: 'Work and education', keywords: ['career', 'resume', 'cv', 'work', 'jobs'], icon: <Briefcase size={15} />, run: () => navigate('experience') },

@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { IslandIcon } from './IslandIcon';
 import { ArrowRight, ArrowUpRight, Check, Lock, MousePointer2, Move, Pause, Play, X } from 'lucide-react';
 import { projects, type ProjectId, type PublicProjectId } from './curiosity';
 import { describePush, type RepoStatsMap } from '@/lib/repoStats';
@@ -290,7 +291,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
 
     {menuOpen && <div ref={menuRef} id="world-project-menu" className="playground-menu" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } }}>
       <div className="playground-menu-heading obs-mono">FEATURED PROJECTS<button aria-label="Close project menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }}><X size={16} /></button></div>
-      {listedIds.map(id => <button key={id} data-project={id} onClick={() => { go(id); menuButton.current?.focus({ preventScroll: true }); }}><span className="obs-mono">{String(projectIds.indexOf(id) + 1).padStart(2, '0')}</span><span>{projects[id].name}{projects[id].secret && <em className="playground-menu-private"> · private</em>}</span>{discovered.includes(id) ? <Check size={14} aria-label="Discovered" /> : <ArrowUpRight size={14} />}</button>)}
+      {listedIds.map(id => <button key={id} data-project={id} onClick={() => { go(id); menuButton.current?.focus({ preventScroll: true }); }}><IslandIcon id={id} /><span>{projects[id].name}{projects[id].secret && <em className="playground-menu-private"> · private</em>}</span>{discovered.includes(id) ? <Check size={14} aria-label="Discovered" /> : <ArrowUpRight size={14} />}</button>)}
     </div>}
 
     <button className="playground-return" data-visible={receded} tabIndex={receded ? 0 : -1} aria-hidden={!receded}
@@ -314,7 +315,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
           : <button className="obs-mono discovery-star" onClick={openMap} aria-haspopup="dialog"><ConstellationIcon size={15} /> {chartedCount === publicIds.length ? 'CONSTELLATION COMPLETE' : 'MY CONSTELLATION · ' + chartedCount + '/' + publicIds.length} <ArrowUpRight size={12} /></button>}<button aria-label={onTour ? 'End tour' : 'Close discovery'} onClick={returnToWorld}><X size={17} /></button></div>
       {onTour && motionEnabled && <span className="playground-tour-progress" data-running={dwelling} aria-hidden="true"><i key={tour.stop} style={{ animationDuration: `${TOUR_DWELL}ms` }} /></span>}
       {project.secret && <p className="playground-secret-note">You found something I haven't shipped yet.</p>}
-      <h2>{project.name}</h2><p className="playground-question">{project.question}</p>
+      <h2><IslandIcon id={arrived} size={28} />{project.name}</h2><p className="playground-question">{project.question}</p>
       <p className="playground-description">{project.description}</p>
       {repoStats[arrived] && <p className="playground-stats obs-mono">
         {repoStats[arrived]!.stars > 0 && <span className="playground-stars">★ {repoStats[arrived]!.stars}</span>}

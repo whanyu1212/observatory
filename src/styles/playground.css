@@ -34,12 +34,12 @@
 .playground-menu-heading button,.playground-discovery-top button { border: 0; color: var(--obs-muted); background: none; padding: 5px; display: flex; }
 .playground-menu > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 10px; color: var(--obs-ink); background: none; border: 0; border-radius: 4px; text-align: left; font-size: 12px; }
 .playground-menu > button:hover { background: #d9f99112; }
-.playground-menu > button span:first-child { color: #8caa80; }
-.playground-menu > button svg { margin-left: auto; color: var(--obs-accent); }
+.playground-menu > button svg:last-child { margin-left: auto; color: var(--obs-accent); }
 .playground-discovery { position: absolute; z-index: 5; right: clamp(24px,4vw,64px); bottom: 86px; width: 350px; max-width: calc(100% - 40px); border-radius: 12px; padding: 20px; background: linear-gradient(140deg,#21312cfa,#101a1afa); box-shadow: 0 16px 70px #0007; }
 .playground-discovery-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
 .playground-discovery-top > span { display: flex; align-items: center; gap: 7px; color: var(--obs-accent); font-size: 8px; }
-.playground-discovery h2 { font-size: 29px; letter-spacing: -.05em; font-weight: 500; }
+.playground-discovery h2 svg { flex: none; }
+.playground-discovery h2 { display: flex; align-items: center; gap: 10px; font-size: 29px; letter-spacing: -.05em; font-weight: 500; }
 .playground-question { font-size: 13px; line-height: 1.5; margin-top: 8px !important; color: var(--obs-ink); }
 .playground-description { color: var(--obs-muted); font-size: 11px; line-height: 1.7; margin-top: 9px !important; }
 .playground-discovery-actions { display: flex; align-items: center; gap: 12px; margin-top: 19px; flex-wrap: wrap; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { IslandIcon } from './IslandIcon';
 import { useStore } from '@nanostores/react';
 import { Lock, Minus, Plus, RotateCcw, RotateCw } from 'lucide-react';
 import { ResetViewIcon, RingedPlanetIcon } from './ObservatoryIcons';
@@ -70,18 +71,13 @@ const rootStyle = {
 
 const labelStyle = {
   position: 'absolute', left: 0, top: 0, zIndex: 3, display: 'flex', alignItems: 'center', gap: '7px',
-  minHeight: '30px', padding: '6px 9px 6px 7px', border: 0, borderRadius: '999px',
+  minHeight: '30px', padding: '5px 10px 5px 7px', border: 0, borderRadius: '999px',
   // No backdrop-filter: blurring 10 pills over the live WebGL canvas costs the
   // compositor a re-blur every frame. A more opaque background reads the same.
   color: '#edf2e8', background: 'rgba(7,14,16,.94)',
   boxShadow: '0 8px 26px rgba(0,0,0,.28)',
   font: '600 10px/1 "IBM Plex Mono", monospace', letterSpacing: '.035em', whiteSpace: 'nowrap', cursor: 'pointer',
   willChange: 'transform, opacity', transition: 'opacity 180ms ease, background 180ms ease',
-} as const;
-
-const markerStyle = {
-  width: '16px', height: '16px', display: 'grid', placeItems: 'center', borderRadius: '50%',
-  color: '#091214', background: 'var(--obs-accent)', fontSize: '8px', boxShadow: '0 0 14px color-mix(in srgb, var(--obs-accent), transparent 45%)',
 } as const;
 
 const shortNames: Record<ProjectId, string> = {
@@ -110,9 +106,9 @@ const emptyCameraActions: CameraActions = {
   reset: () => undefined,
 };
 
-function ProjectButton({ id, index, stats, buttonRef, onChoose, onLook }: {
+function ProjectButton({ id, stats, buttonRef, onChoose, onLook }: {
   stats?: RepoStats;
-  id: ProjectId; index: number; buttonRef: (element: HTMLButtonElement | null) => void; onChoose: (id: ProjectId) => void;
+  id: ProjectId; buttonRef: (element: HTMLButtonElement | null) => void; onChoose: (id: ProjectId) => void;
   onLook: (id: ProjectId | null) => void;
 }) {
   const project = projects[id];
@@ -131,7 +127,7 @@ function ProjectButton({ id, index, stats, buttonRef, onChoose, onLook }: {
       onFocus={() => onLook(id)}
       onBlur={() => onLook(null)}
     >
-      <span aria-hidden="true" style={markerStyle}>{String(index + 1).padStart(2, '0')}</span>
+      <IslandIcon id={id} />
       <span className="world-project-name">{project.mapName ?? project.name}</span>
       {project.secret && <Lock className="world-project-lock" size={11} aria-hidden="true" />}
       <span className="world-project-tagline" aria-hidden="true">{project.tagline}{stats && stats.stars > 0 && <b> · ★ {stats.stars}</b>}</span>
@@ -1428,7 +1424,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
           <p style={{ margin: '0 0 8px', font: '600 12px/1.4 "IBM Plex Mono", monospace', color: '#d9f991', letterSpacing: '.1em' }}>THE WORLD IS OFFLINE</p>
           <p style={{ margin: '0 0 20px', font: '400 14px/1.65 "Space Grotesk", sans-serif', color: '#a5b4af' }}>3D graphics are unavailable here. Every destination is still within reach.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' }}>
-            {ids.map((id) => <button key={id} type="button" onClick={() => onArriveRef.current(id)} style={{ ...labelStyle, position: 'relative' }}>{projects[id].mapName ?? projects[id].name}</button>)}
+            {ids.map((id) => <button key={id} type="button" onClick={() => onArriveRef.current(id)} style={{ ...labelStyle, position: 'relative' }}><IslandIcon id={id} />{projects[id].mapName ?? projects[id].name}</button>)}
           </div>
         </div>
       </div>
@@ -1535,14 +1531,10 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
             min-width: 26px !important;
             min-height: 26px !important;
             padding: 4px !important;
-            background: rgba(7,14,16,.72) !important;
+            background: rgba(7,14,16,.94) !important;
           }
           .world-project-label .world-project-name,
           .world-project-label .world-project-tagline { display: none; }
-          .world-project-label > span:first-child {
-            width: 17px !important;
-            height: 17px !important;
-          }
           .world-destination-legend {
             position: absolute;
             z-index: 5;
@@ -1558,8 +1550,8 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
             height: 25px;
             display: flex;
             align-items: center;
-            gap: 5px;
-            padding: 0 6px;
+            gap: 4px;
+            padding: 0 4px;
             border: 0;
             border-radius: 4px;
             color: rgba(237,242,232,.88);
@@ -1577,12 +1569,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
             grid-column: 1 / -1;
             justify-content: center;
           }
-          .world-destination-legend b {
-            flex: 0 0 auto;
-            color: #d9f991;
-            font-size: 8px;
-            font-weight: 600;
-          }
+          .world-destination-legend svg { flex: none; }
           .world-destination-legend span {
             min-width: 0;
             overflow: hidden;
@@ -1592,12 +1579,11 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
         }
       `}</style>
       <div aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 1, pointerEvents: 'none', background: 'radial-gradient(ellipse at 55% 55%, rgba(7,15,17,.1), transparent 72%)' }} />
-      {ids.map((id, index) => (
+      {ids.map(id => (
         <ProjectButton
           stats={repoStats[id]}
           key={id}
           id={id}
-          index={index}
           buttonRef={(element) => { if (element) labelRefs.current.set(id, element); else labelRefs.current.delete(id); }}
           onLook={id => { lookingAtRef.current = id; wakeRef.current(false, true); }}
           onChoose={onChoose}
@@ -1615,7 +1601,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       <nav className="world-destination-legend" aria-label="World destinations">
         {ids.filter(id => !hiddenProjects.includes(id)).map(id => (
           <button key={id} type="button" onClick={() => onChoose(id)} aria-label={`Navigate to ${projects[id].name}`}>
-            <b aria-hidden="true">{String(ids.indexOf(id) + 1).padStart(2, '0')}</b>
+            <IslandIcon id={id} size={15} />
             <span>{shortNames[id]}</span>
           </button>
         ))}
