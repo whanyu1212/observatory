@@ -63,7 +63,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
       const savedAudio = localStorage.getItem('hanyu:audio');
       if (savedAudio === 'on' || savedAudio === 'off') $audioEnabled.set(savedAudio === 'on');
     } catch { /* Keep sound enabled by default when storage is unavailable. */ }
-    soundEffects.attachAmbientOnFirstInteraction();
+    const detachAudio = soundEffects.attach();
 
     try {
       const saved = localStorage.getItem('hanyu:motion');
@@ -73,7 +73,10 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     const sync = () => setReducedMotion(media.matches);
     sync();
     media.addEventListener('change', sync);
-    return () => media.removeEventListener('change', sync);
+    return () => {
+      media.removeEventListener('change', sync);
+      detachAudio();
+    };
   }, []);
 
   useEffect(() => {
@@ -92,6 +95,10 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
       window.removeEventListener('popstate', syncSection);
     };
   }, []);
+
+  useEffect(() => {
+    soundEffects.setReading(section !== 'overview' || projectPanel !== null || paletteOpen);
+  }, [section, projectPanel, paletteOpen]);
 
   // Cmd+K on a Mac, Ctrl+K elsewhere, from anywhere on the page.
   useEffect(() => {
@@ -121,7 +128,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     setSection(next);
     setProjectPanel(null);
     window.history.pushState(null, '', `#${next}`);
-    soundEffects.playBlip(680, .04);
+    soundEffects.active?.tap();
     contentRef.current?.focus({ preventScroll: true });
   };
 
@@ -129,16 +136,10 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     const next = !audioOn;
     $audioEnabled.set(next);
     try { localStorage.setItem('hanyu:audio', next ? 'on' : 'off'); } catch { /* The control still works when storage is unavailable. */ }
-    if (next) { soundEffects.startAmbientHum(); soundEffects.playEngage(); }
-    else soundEffects.stopAmbientHum();
-  };
-
-  const playProjectSound = () => {
-    soundEffects.playBlip(740, .04);
   };
 
   const openProject = (id: ProjectId) => {
-    playProjectSound();
+    soundEffects.active?.tap(true);
     setProjectPanel(id);
   };
 

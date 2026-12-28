@@ -30,7 +30,6 @@ import { createComet } from './comet';
 import { $cometWakeUnlocked } from '@/stores/progressStore';
 import type { RepoStatsMap, RepoStats } from '@/lib/repoStats';
 import { soundEffects } from '@/components/effects/AudioEngine';
-import { $audioEnabled } from '@/stores/osStore';
 import { $theme, type SpectrumTheme } from '@/stores/osStore';
 
 export type ExplorationSceneProps = {
@@ -61,10 +60,6 @@ export type ExplorationSceneProps = {
 };
 
 const ids = Object.keys(projects) as ProjectId[];
-// Each island's note, in island order: C major pentatonic across two octaves,
-// and one note outside the scale for the hidden island.
-const ISLAND_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 415.3];
-const SILENCE = ISLAND_NOTES.map(() => 0);
 // Manual flight uses the inner radius. Autopilot parks a little wider to
 // clear the sculpture, still inside the departure radius at braking tolerance.
 const ARRIVAL_RADIUS = 2.3;
@@ -558,11 +553,10 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     const exitOffset = new THREE.Vector3();
     const exitOrbit = new THREE.Spherical();
     let audioClock = 0;
-    let wasBoosting = false;
     // Set by tapping the comet: the explorer chases it with a boost until it is caught or gone.
     let pursuing = false;
     let catchPulse = 0;
-    const silence = () => soundEffects.setWorldLevels(SILENCE);
+    const silence = () => soundEffects.active?.leaveScene();
     let idleSince = 0;
     const activePointers = new Set<number>();
     let tapGesture: { pointerId: number; x: number; y: number; moved: number; multi: boolean; button: number } | null = null;
@@ -595,8 +589,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         if (journey.flying) journey.interrupt();
         arrivedAt = id;
         onArriveRef.current(id);
-        const note = ISLAND_NOTES[ids.indexOf(id)];
-        soundEffects.playArrival(note > 500 ? note / 2 : note);
+        soundEffects.active?.arrival(id);
       }
       labelsDirty = true;
       wake();
@@ -884,8 +877,6 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         || (move.lengthSq() === 0 && target.distanceToSquared(current) > 25)
         || pursuing);
       boost = !animate ? 0 : route ? route.boost : THREE.MathUtils.damp(boost, wantsBoost ? 1 : 0, wantsBoost ? 3 : 5, dt);
-      if (wantsBoost && !wasBoosting) soundEffects.playWhoosh();
-      wasBoosting = wantsBoost;
       if (move.lengthSq() > 0) {
         if (journey.flying) journey.discard();
         targetProject = null;
@@ -1046,8 +1037,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       if (arrival && !pursuing && forwardInput === 0 && rightInput === 0 && arrivedAt !== arrival) {
         arrivedAt = arrival;
         onArriveRef.current(arrival);
-        const note = ISLAND_NOTES[ids.indexOf(arrival)];
-        soundEffects.playArrival(note > 500 ? note / 2 : note);
+        soundEffects.active?.arrival(arrival);
       } else if (!targetProject && nearestDistance > DEPARTURE_RADIUS) {
         arrivedAt = null;
       }
@@ -1064,9 +1054,9 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       if (cometEvent) {
         if (pursuing) target.copy(current);
         pursuing = false;
-        soundEffects.stopComet();
+        soundEffects.active?.comet(0, 0, 0);
         if (cometEvent === 'caught') {
-          soundEffects.playCatch();
+          soundEffects.active?.catchComet();
           catchPulse = 1;
           onCometCaughtRef.current();
         } else onCometMissedRef.current();
@@ -1136,23 +1126,24 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         camera.lookAt(controls.target);
         camera.updateMatrixWorld();
       }
-      // Ten times a second, each island's voice follows the explorer's distance to it.
+      // Sample motion at 10 Hz. AudioParam ramps interpolate between samples.
       audioClock += dt;
-      if (audioClock > .1) {
-        audioClock = 0;
-        if ($audioEnabled.get() && soundEffects.running && exitProgress < .95) {
-          soundEffects.startWorld(ISLAND_NOTES);
-          soundEffects.setWorldLevels(ids.map(id => {
+      if (audioClock >= .1) {
+        audioClock %= .1;
+        const mix = soundEffects.active;
+        if (mix && exitProgress < .95) {
+          for (const id of ids) {
             const nearness = 1 - THREE.MathUtils.smoothstep(current.distanceTo(WORLD_POINTS[id]), 2.5, 10);
-            return nearness * nearness;
-          }));
-        } else silence();
-        if (comet.active && $audioEnabled.get() && soundEffects.running && exitProgress < .95) {
-          soundEffects.startComet();
-          projected.copy(comet.head.position).project(camera);
-          const nearness = 1 - THREE.MathUtils.smoothstep(comet.head.position.distanceTo(world.explorer.position), 1.5, 8);
-          soundEffects.setComet(projected.x, Math.min(1, comet.brightness), nearness);
-        } else soundEffects.stopComet();
+            mix.world(id, nearness * nearness);
+          }
+          const pan = boost > 0 ? projected.copy(world.explorer.position).project(camera).x : 0;
+          mix.flight(boost, pan);
+          if (comet.active) {
+            projected.copy(comet.head.position).project(camera);
+            const nearness = 1 - THREE.MathUtils.smoothstep(comet.head.position.distanceTo(world.explorer.position), 1.5, 8);
+            mix.comet(projected.x, Math.min(1, comet.brightness), nearness);
+          } else mix.comet(0, 0, 0);
+        }
       }
       forceDraw = false;
       rendering = false;
@@ -1223,7 +1214,6 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       if (suspendedRef.current) {
         stop();
         silence();
-        soundEffects.stopComet();
         if (import.meta.env.DEV) host.dataset.renderState = 'suspended';
         return;
       }
@@ -1455,8 +1445,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('scroll', onScroll);
       unsubscribeCometWake();
-      soundEffects.stopWorld();
-      soundEffects.stopComet();
+      silence();
       renderer.domElement.removeEventListener('wheel', onWheelCapture, true);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
