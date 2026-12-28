@@ -9,6 +9,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { projects, type ProjectId } from './curiosity';
 import { buildWorld, WORLD_POINTS, WORLD_BOUNDS, SECRET_CORRIDOR, SIGNAL_BUOY } from './worldGeometry';
 import { easeLabelOffset, orbitDamping, scenePixelRatio, shouldRefreshShadows } from './renderBudget';
+import { createOrbitInput } from './orbitInput';
+import { MAX_ORBIT_DISTANCE } from './islandPositions';
 import { skyTransform } from './skyParallax';
 import { createCameraJourney } from './cameraJourney';
 import { createTravelTrail } from './travelTrail';
@@ -201,8 +203,9 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     }
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x080d20, 0.013);
-    const camera = new THREE.PerspectiveCamera(41, 1, 0.1, 150);
+    const fog = new THREE.FogExp2(0x080d20, 0.013);
+    scene.fog = fog;
+    const camera = new THREE.PerspectiveCamera(41, 1, 0.1, 180);
     camera.position.set(17, 18, 22);
     scene.add(camera);
 
@@ -223,12 +226,19 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
 
     const homeTarget = new THREE.Vector3(0.5, 0.48, 0.5);
     const homeDirection = new THREE.Vector3(15, 14, 21).normalize();
-    let homeDistance = 34.4;
+    const desktopRadius = 40.6;
+    let homeDistance = desktopRadius;
     camera.position.copy(homeTarget).addScaledVector(homeDirection, homeDistance);
     const controls = new OrbitControls(camera, renderer.domElement);
     // OrbitControls defaults to blocking page gestures. Keep one-finger scrolling
     // native while reserving two-finger gestures for the camera.
     renderer.domElement.style.touchAction = 'pan-y';
+    // OrbitControls retains pinch, wheel, pointer capture and middle-button
+    // zoom. Batch primary dragging to avoid its per-event layout reads.
+    controls.mouseButtons.LEFT = null;
+    const orbitInput = createOrbitInput();
+    const orbitOffset = new THREE.Vector3();
+    const orbit = new THREE.Spherical();
     controls.touches.ONE = null;
     controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
     controls.target.copy(homeTarget);
@@ -241,7 +251,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     controls.zoomSpeed = 0.85;
     controls.zoomToCursor = false;
     controls.minDistance = 15;
-    controls.maxDistance = 64;
+    controls.maxDistance = MAX_ORBIT_DISTANCE;
     controls.minPolarAngle = 0.48;
     controls.maxPolarAngle = 1.18;
     controls.minAzimuthAngle = -Infinity;
@@ -254,10 +264,13 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     sun.position.set(-12, 22, 14);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -21;
-    sun.shadow.camera.right = 21;
-    sun.shadow.camera.top = 18;
-    sun.shadow.camera.bottom = -18;
+    // Align the long side of the shadow map with the Krill–Nimble axis.
+    // The same 42 × 36 light-space area still fits at the original resolution.
+    sun.shadow.camera.up.crossVectors(camera.up, sun.position).normalize();
+    sun.shadow.camera.left = -22;
+    sun.shadow.camera.right = 20;
+    sun.shadow.camera.top = 21;
+    sun.shadow.camera.bottom = -15;
     sun.shadow.camera.near = 2;
     sun.shadow.camera.far = 55;
     sun.shadow.bias = -0.0002;
@@ -286,6 +299,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     let hoveredProject: ProjectId | null = null;
     let lastHoverCheck = 0;
     const hoverPointer = new THREE.Vector2();
+    const hoverPixels = new THREE.Vector2();
     let hoverPending = false;
     const landmarks = ids.map(id => ({ id, root: world.group.getObjectByName(`landmark-${id}`)!, lift: 0 }));
     // Float each star just above the landmark, clear of the label at home.
@@ -302,6 +316,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     let focusedProject: ProjectId | null = null;
     let arrivalReaction = 1;
     const settleControls = () => {
+      orbitInput.clear();
       // Flush any residual turn without jumping to its predicted endpoint.
       const position = camera.position.clone();
       const damping = controls.enableDamping;
@@ -452,7 +467,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     const unsubscribeCometWake = $cometWakeUnlocked.subscribe(unlocked => flight.setCometWake(unlocked));
 
     const sceneTheme = createSceneTheme({
-      fog: [(scene.fog as THREE.FogExp2).color],
+      fog: [fog.color],
       sky: [hemisphere.color],
       ground: [hemisphere.groundColor],
       key: [sun.color],
@@ -791,7 +806,8 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       homeTarget.copy(nextHomeTarget);
       // Keep the outer islands in frame on narrow screens while preserving the
       // closer desktop view and its open space around the explorer.
-      homeDistance = compact ? Math.max(33, 39 / camera.aspect) : Math.max(34.4, 59 / camera.aspect);
+      const fitDistance = (compact ? 48.5 : 74) / camera.aspect;
+      homeDistance = THREE.MathUtils.clamp(fitDistance, desktopRadius, controls.maxDistance);
       const viewDirection = camera.position.clone().sub(controls.target).normalize();
       camera.position.copy(controls.target).addScaledVector(viewDirection, THREE.MathUtils.clamp(homeDistance * distanceRatio, controls.minDistance, controls.maxDistance));
       controls.update();
@@ -806,7 +822,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       // Fully faded out below the fold: stop drawing until the page scrolls back.
       if (exitProgress >= .999 && !forceDraw) return;
       rendering = true;
-      const interactive = journey.active || keys.size > 0 || activePointers.size > 0 || target.distanceToSquared(current) > .01 || now < interactiveUntil;
+      const interactive = orbitInput.active || journey.active || keys.size > 0 || activePointers.size > 0 || target.distanceToSquared(current) > .01 || now < interactiveUntil;
       // Match the display while the camera or ship is moving. Throttle only
       // the idle scene, avoiding uneven 60 Hz skips on 90/144 Hz displays.
       const frameInterval = 1000 / 30;
@@ -892,9 +908,20 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         glows.setViewport(height * renderer.getPixelRatio(), fov);
         labelsDirty = true;
       }
+      if (orbitInput.active) {
+        const step = orbitInput.sample(dt, 2 * Math.PI * controls.rotateSpeed / height, animate);
+        orbit.setFromVector3(orbitOffset.subVectors(camera.position, controls.target));
+        orbit.theta += step.yaw;
+        orbit.phi = THREE.MathUtils.clamp(orbit.phi + step.pitch, controls.minPolarAngle, controls.maxPolarAngle);
+        camera.position.copy(controls.target).add(orbitOffset.setFromSpherical(orbit));
+      }
       controls.dampingFactor = animate ? orbitDamping(dt, activePointers.size > 0) : 1;
       controls.update(dt);
       controls.dampingFactor = 0;
+      // Compensate for the longer sightline in the overview. Close-ups keep
+      // the original fog, including when a visitor zooms in manually.
+      const overview = THREE.MathUtils.smoothstep(controls.getDistance(), 23, homeDistance);
+      fog.density = .013 * THREE.MathUtils.lerp(1, compact ? .8 : .84, overview);
       // Scrolling away pulls the camera up and back for this frame only; the
       // saved pose is restored after drawing, so the controls never see it.
       const exiting = exitProgress > 0;
@@ -909,6 +936,8 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       }
       camera.updateMatrixWorld();
       if (hoverPending && now - lastHoverCheck > 16) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        hoverPointer.set(((hoverPixels.x - rect.left) / rect.width) * 2 - 1, 1 - ((hoverPixels.y - rect.top) / rect.height) * 2);
         hoverPending = false;
         lastHoverCheck = now;
         hoverPickableProjects.forEach(object => object.updateWorldMatrix(true, false));
@@ -1114,7 +1143,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     cameraActionsRef.current = {
       rotate: (direction) => {
         journey.interrupt();
-        controls.rotateLeft(direction * Math.PI / 7);
+        orbitInput.turn(direction * Math.PI / 7);
         redraw();
       },
       zoom: (direction) => {
@@ -1124,6 +1153,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         redraw();
       },
       reset: () => {
+        orbitInput.clear();
         journey.discard();
         if (skyRef.current) skyRef.current.style.transform = '';
         controls.target0.copy(homeTarget);
@@ -1201,6 +1231,10 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       hoveredProject = null;
       hoverPending = false;
       activePointers.add(event.pointerId);
+      if (event.pointerType !== 'touch' && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        interruptJourney();
+        orbitInput.start(event.pointerId, event.clientX, event.clientY);
+      }
       if (activePointers.size === 1) {
         tapGesture = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, multi: false, button: event.button };
       } else if (tapGesture) {
@@ -1209,9 +1243,9 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       wake();
     };
     const onPointerMove = (event: PointerEvent) => {
+      orbitInput.move(event.pointerId, event.clientX, event.clientY);
       if (event.pointerType === 'mouse' && activePointers.size === 0) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        hoverPointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+        hoverPixels.set(event.clientX, event.clientY);
         hoverPending = true;
         wake();
       }
@@ -1228,6 +1262,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         && Math.hypot(event.clientX - tapGesture.x, event.clientY - tapGesture.y) <= 7
         && activePointers.size === 1,
       );
+      orbitInput.end(event.pointerId);
       activePointers.delete(event.pointerId);
       wake();
       if (tapGesture?.pointerId === event.pointerId) tapGesture = null;
@@ -1269,6 +1304,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       }
     };
     const onPointerCancel = (event: PointerEvent) => {
+      orbitInput.end(event.pointerId);
       activePointers.delete(event.pointerId);
       if (tapGesture) tapGesture.multi = true;
       if (tapGesture?.pointerId === event.pointerId) tapGesture = null;
@@ -1316,7 +1352,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     };
     const onKeyUp = (event: KeyboardEvent) => { keys.delete(event.key.toLowerCase()); wake(); };
     const onBlur = () => { keys.clear(); wake(); };
-    const onWindowBlur = () => { keys.clear(); activePointers.clear(); tapGesture = null; wake(); };
+    const onWindowBlur = () => { keys.clear(); activePointers.clear(); orbitInput.clear(); tapGesture = null; wake(); };
     const onWheelCapture = (event: WheelEvent) => {
       // Capture runs before OrbitControls can cancel the browser's normal scroll.
       // Trackpad pinch also arrives as a Ctrl-modified wheel event.
@@ -1324,7 +1360,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     };
     const onVisibility = () => {
       documentVisible = !document.hidden;
-      if (!documentVisible) { keys.clear(); activePointers.clear(); tapGesture = null; }
+      if (!documentVisible) { keys.clear(); activePointers.clear(); orbitInput.clear(); tapGesture = null; }
       if (documentVisible) start(); else { stop(); silence(); }
     };
 

@@ -10,7 +10,7 @@ const number = (index: number) => String(index + 1).padStart(2, '0');
 // This postcard also works on devices without WebGL.
 function project(id: ProjectId) {
   const [x, , z] = islandPositions[id];
-  return { id, x: Math.round(500 + (.814 * x - .581 * z) * 22), y: Math.round(392 + (.581 * x + .814 * z - 2) * 17) };
+  return { id, x: Math.round(500 + (.814 * x - .581 * z) * 17.5), y: Math.round(392 + (.581 * x + .814 * z - 2) * 13.5) };
 }
 
 interface StarMapProps {

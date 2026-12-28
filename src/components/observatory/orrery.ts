@@ -3,9 +3,9 @@ import * as THREE from 'three';
 // Below the home rock, so even the innermost path passes behind the ship.
 // Small moons move faster on the inner tracks. The islands stay easy to aim at.
 const tracks = [
-  { radius: 4.6, size: .26, phase: -.4, color: 0xffc783 },
-  { radius: 10.8, size: .42, phase: 2.9, color: 0x89e6ee },
-  { radius: 17.9, size: .5, phase: .23, color: 0xb3a4ff },
+  { radius: 5.6, size: .26, phase: -.4, color: 0xffc783 },
+  { radius: 13.2, size: .42, phase: 2.9, color: 0x89e6ee },
+  { radius: 22.3, size: .5, phase: .23, color: 0xb3a4ff },
 ];
 
 export function createOrrery() {
@@ -56,7 +56,7 @@ export function createOrrery() {
     vertexColors: true, roughness: .76, metalness: .1,
   }), tracks.length);
   moons.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  moons.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 19);
+  moons.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Math.max(...tracks.map(track => track.radius + track.size)));
   tracks.forEach(({ color }, i) => moons.setColorAt(i, new THREE.Color(color)));
   object.add(moons);
 

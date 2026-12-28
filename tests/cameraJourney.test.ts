@@ -147,3 +147,12 @@ test('the constellation reveal becomes the return view for the next island', () 
   assert.deepEqual(position, overview.position);
   assert.deepEqual(target, overview.target);
 });
+
+test('a flight from a portrait overview starts without snapping to the old desktop limit', () => {
+  const { position, target, journey } = setup();
+  position.copy(target).add(new Vector3(0, 0, 83));
+  const start = position.clone();
+  journey.depart(new Vector3(-9, 0, 12), 14);
+  journey.update(.016, true, 14);
+  assert.ok(position.distanceTo(start) < 1e-9);
+});

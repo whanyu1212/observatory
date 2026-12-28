@@ -1,3 +1,4 @@
+import { MAX_ORBIT_DISTANCE } from './islandPositions.ts';
 import { MathUtils, Spherical, Vector3 } from 'three';
 
 type Pose = { position: Vector3; target: Vector3 };
@@ -56,7 +57,7 @@ export function createCameraJourney(position: Vector3, target: Vector3) {
         // continuous and the pullback has zero velocity at both endpoints.
         const arc = Math.sin(Math.PI * eased);
         offset.subVectors(from.position, from.target);
-        const distance = Math.min(64, offset.length() + Math.min(length * .22, 6) * arc);
+        const distance = Math.min(MAX_ORBIT_DISTANCE, offset.length() + Math.min(length * .22, 6) * arc);
         position.copy(target).add(offset.setLength(distance));
         if (progress === 1) flight = null;
         return;
