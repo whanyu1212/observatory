@@ -1,9 +1,10 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, Compass, Lock, MousePointer2, Move, Pause, Play, Route, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Lock, MousePointer2, Move, Pause, Play, X } from 'lucide-react';
 import { projects, type ProjectId, type PublicProjectId } from './curiosity';
 import { describePush, type RepoStatsMap } from '@/lib/repoStats';
 import { readRoute } from './constellation';
-import { ConstellationIcon, StarMap } from './StarMap';
+import { StarMap } from './StarMap';
+import { CelestialCompassIcon, ConstellationIcon, TourIcon } from './ObservatoryIcons';
 import { scrollExitProgress } from './scrollExit';
 import { singaporeClock } from './localTime';
 import { $auroraUnlocked, $cometCatches, recordAllCharted, recordCometCatch } from '@/stores/progressStore';
@@ -278,11 +279,11 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
       <div className="playground-actions">
         <button className="playground-logbook" onClick={openMap} aria-haspopup="dialog"
           aria-label={`My constellation, ${chartedCount} of ${publicIds.length} stars. Open star map`} title="Open your constellation">
-          <ConstellationIcon size={17} /><span className="map-label">My constellation</span>
+          <ConstellationIcon /><span className="map-label">My constellation</span>
           <span className="obs-mono">{chartedCount}/{publicIds.length}</span>
         </button>
-        <button className="playground-tour-button" onClick={tour ? leaveProject : startTour} aria-pressed={Boolean(tour)}><Route size={14} aria-hidden="true" />{tour ? 'End tour' : <><span className="playground-tour-full">Take the tour<span className="playground-tour-length"> · 1 min</span></span><span className="playground-tour-short">Tour</span></>}</button>
-        <button ref={menuButton} aria-expanded={menuOpen} aria-controls="world-project-menu" onClick={() => setMenuOpen(value => !value)}><Compass size={14} /> Featured projects <span className="obs-mono playground-count-total">{String(listedIds.length).padStart(2, '0')}</span></button>
+        <button className="playground-tour-button" onClick={tour ? leaveProject : startTour} aria-pressed={Boolean(tour)}><TourIcon />{tour ? 'End tour' : <><span className="playground-tour-full">Take the tour<span className="playground-tour-length"> · 1 min</span></span><span className="playground-tour-short">Tour</span></>}</button>
+        <button ref={menuButton} aria-expanded={menuOpen} aria-controls="world-project-menu" onClick={() => setMenuOpen(value => !value)}><CelestialCompassIcon /> Featured projects <span className="obs-mono playground-count-total">{String(listedIds.length).padStart(2, '0')}</span></button>
         <button onClick={onToggleMotion} aria-label={motionEnabled ? 'Pause motion' : 'Enable motion'} aria-pressed={motionEnabled}>{motionEnabled ? <Pause size={14} /> : <Play size={14} />}<span className="playground-motion-label">{motionEnabled ? 'Pause motion' : 'Enable motion'}</span></button>
       </div>
     </div>
@@ -307,7 +308,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
       : `Discovered ${projects[arrived].name}. ${chartedCount} of ${publicIds.length} islands charted.`) : destination ? `${tour ? `Tour stop ${tour.stop + 1} of ${TOUR_STOPS.length}. ` : ''}Travelling to ${projects[destination].name}.` : ''}</div>
     {project && arrived && <aside className="playground-discovery" aria-label={`${project.name} discovery`}>
       <div className="playground-discovery-top">{onTour
-        ? <span className="obs-mono"><Route size={12} /> TOUR · {tour.stop + 1} OF {TOUR_STOPS.length}</span>
+        ? <span className="obs-mono"><TourIcon size={15} /> TOUR · {tour.stop + 1} OF {TOUR_STOPS.length}</span>
         : project.secret
           ? <span className="obs-mono playground-private"><Lock size={12} /> PRIVATE · IN PROGRESS</span>
           : <button className="obs-mono discovery-star" onClick={openMap} aria-haspopup="dialog"><ConstellationIcon size={15} /> {chartedCount === publicIds.length ? 'CONSTELLATION COMPLETE' : 'MY CONSTELLATION · ' + chartedCount + '/' + publicIds.length} <ArrowUpRight size={12} /></button>}<button aria-label={onTour ? 'End tour' : 'Close discovery'} onClick={returnToWorld}><X size={17} /></button></div>

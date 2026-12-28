@@ -1,10 +1,11 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
-import { ArrowUpRight, AtSign, AudioLines, BookOpen, Briefcase, Copy, GitBranch, Home, Mail, MapPin, Palette, Pause, Play, Route, Search, User, Volume2, VolumeX } from 'lucide-react';
+import { ArrowUpRight, AtSign, AudioLines, BookOpen, Briefcase, Copy, GitBranch, Home, Mail, MapPin, Palette, Pause, Play, Search, User, Volume2, VolumeX } from 'lucide-react';
 import { $audioEnabled, $theme } from '@/stores/osStore';
 import { $auroraUnlocked, loadProgress } from '@/stores/progressStore';
 import { soundEffects } from '@/components/effects/AudioEngine';
 import { Playground, TOUR_STOPS, type WorldCommand, type WorldRequest } from './Playground';
+import { TourIcon } from './ObservatoryIcons';
 import { CommandPalette, type Command } from './CommandPalette';
 import { BackgroundStars } from './BackgroundStars';
 import { MeteorShower } from './MeteorShower';
@@ -153,7 +154,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     try { charted = JSON.parse(localStorage.getItem('hanyu:charted') ?? '[]'); } catch { /* Unmarked without storage. */ }
     const islands = (Object.keys(projects) as ProjectId[]).filter(id => !projects[id].secret);
     return [
-      { id: 'tour', group: 'Tour', label: 'Take the tour', hint: `${TOUR_STOPS.length} islands, about a minute`, keywords: ['autopilot', 'guide', 'show me'], icon: <Route size={15} />, run: () => sendToWorld({ kind: 'tour' }) },
+      { id: 'tour', group: 'Tour', label: 'Take the tour', hint: `${TOUR_STOPS.length} islands, about a minute`, keywords: ['autopilot', 'guide', 'show me'], icon: <TourIcon size={16} />, run: () => sendToWorld({ kind: 'tour' }) },
       ...islands.map((id): Command => ({
         id: `fly-${id}`, group: 'Islands', label: `Fly to ${projects[id].name}`,
         hint: `${projects[id].tagline}${Array.isArray(charted) && charted.includes(id) ? ' · charted' : ''}`,

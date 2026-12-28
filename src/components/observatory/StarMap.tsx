@@ -12,14 +12,6 @@ function project(id: ProjectId) {
   return { id, x: Math.round(500 + (.814 * x - .581 * z) * 22), y: Math.round(392 + (.581 * x + .814 * z - 2) * 17) };
 }
 
-export function ConstellationIcon({ size }: { size: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M4 15 11 5l9 6-6 9" fill="none" stroke="currentColor" strokeWidth="1.7" />
-    <circle cx="4" cy="15" r="2.7" /><circle cx="14" cy="20" r="2.3" />
-    <path d="M11 0 12.6 3.4 16 5l-3.4 1.6L11 10 9.4 6.6 6 5l3.4-1.6Z M20 7l1.3 2.7L24 11l-2.7 1.3L20 15l-1.3-2.7L16 11l2.7-1.3Z" />
-  </svg>;
-}
-
 interface StarMapProps {
   route: ProjectId[];
   total: number;

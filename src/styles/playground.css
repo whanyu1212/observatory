@@ -109,6 +109,11 @@ a.playground-primary { display: flex; align-items: center; gap: 8px; font-size: 
   .playground-actions { gap: 5px; }
   .playground-actions button { padding-inline: 8px; gap: 5px; }
 }
+/* Leave room for the longer End tour label on compact phones. */
+@media (max-width: 350px) {
+  .playground-actions { gap: 4px; }
+  .playground-actions button { padding-inline: 6px; }
+}
 /* Hanyu's time in Singapore, under the introduction. */
 /* Scoped under the intro so its paragraph size does not apply. */
 .playground-intro .playground-clock { display: flex; align-items: baseline; gap: 8px; max-width: 255px; margin-top: 14px !important; color: var(--obs-muted); font-size: 9px; line-height: 1.6; letter-spacing: .05em; }

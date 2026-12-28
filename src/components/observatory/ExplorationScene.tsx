@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@nanostores/react';
-import { Lock, Minus, Orbit, Plus, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
+import { Lock, Minus, Plus, RotateCcw, RotateCw } from 'lucide-react';
+import { ResetViewIcon, RingedPlanetIcon } from './ObservatoryIcons';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -673,7 +674,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       const occupied: Array<{ left: number; top: number; right: number; bottom: number }> = compact
         ? [{ left: Math.max(0, rect.width - 205), top: 74, right: rect.width, bottom: 126 }]
         : [
-            { left: 0, top: Math.max(0, rect.height - 62), right: 255 + Math.min(64, Math.max(24, rect.width * .04)), bottom: rect.height },
+            { left: 0, top: Math.max(0, rect.height - 62), right: 263 + Math.min(64, Math.max(24, rect.width * .04)), bottom: rect.height },
           ];
       occupied.push(...overlayBounds);
       // Numbered mobile markers stay above their own island when they crowd.
@@ -1603,12 +1604,12 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
         />
       ))}
       <div className="world-camera-toolbar" role="group" aria-label="Universe camera controls">
-        <button type="button" onClick={() => setOrbits(value => !value)} aria-pressed={orbits} aria-label="Orbital paths and moons" title={orbits ? 'Hide orbits' : 'Show orbits'}><Orbit size={15} aria-hidden="true" /></button>
+        <button type="button" onClick={() => setOrbits(value => !value)} aria-pressed={orbits} aria-label="Orbital paths and moons" title={orbits ? 'Hide orbits' : 'Show orbits'}><RingedPlanetIcon /></button>
         <button type="button" onClick={() => cameraActionsRef.current.rotate(1)} aria-label="Rotate view left" title="Rotate view left"><RotateCcw size={14} aria-hidden="true" /></button>
         <button type="button" onClick={() => cameraActionsRef.current.rotate(-1)} aria-label="Rotate view right" title="Rotate view right"><RotateCw size={14} aria-hidden="true" /></button>
         <button type="button" onClick={() => cameraActionsRef.current.zoom(-1)} aria-label="Zoom in" title="Zoom in"><Plus size={14} aria-hidden="true" /></button>
         <button type="button" onClick={() => cameraActionsRef.current.zoom(1)} aria-label="Zoom out" title="Zoom out"><Minus size={14} aria-hidden="true" /></button>
-        <button type="button" onClick={() => cameraActionsRef.current.reset()} aria-label="Reset universe view" title="Reset universe view"><Undo2 size={14} aria-hidden="true" /><span className="world-reset-label">&nbsp;RESET</span></button>
+        <button type="button" onClick={() => cameraActionsRef.current.reset()} aria-label="Reset universe view" title="Reset universe view"><ResetViewIcon size={16} /><span className="world-reset-label">&nbsp;RESET</span></button>
       </div>
       <p ref={signalRef} className="world-signal" role="status" aria-live="polite" data-visible="false" />
       <nav className="world-destination-legend" aria-label="World destinations">
