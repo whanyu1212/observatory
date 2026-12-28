@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Inlay, gold, mint, ink } from './sculpture';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedPanel } from './refinedLandmarks';
 
@@ -177,7 +178,7 @@ function makeMinimap() {
     return at(-0.96 + t * 1.92 + wobble, 0.96 - t * 1.92 + wobble, top + 0.012);
   });
   const river = decoration(new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(riverPoints), 40, 0.075, 6, false),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(riverPoints), 24, 0.075, 5, false),
     standard(0x4b9ee6, 0.25, 0.1, 0x2a6fb5, 0.55),
   ));
   river.scale.y = 0.25;
@@ -217,14 +218,14 @@ function makeMinimap() {
   ].map(point => point.setY(top + 0.05)));
   const radial = 5;
   const trail = decoration(new THREE.Mesh(
-    new THREE.TubeGeometry(path, 72, 0.026, radial, false),
+    new THREE.TubeGeometry(path, 44, 0.026, radial, false),
     new THREE.MeshBasicMaterial({ color: 0xb5ffe4, toneMapped: false }),
   ));
   trail.name = 'gem-dota-path';
   trail.userData.curve = path;
   trail.userData.stride = radial * 6;
   map.add(trail);
-  const hero = decoration(new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })));
+  const hero = decoration(new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 5), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })));
   hero.name = 'gem-dota-hero';
   hero.position.copy(path.getPointAt(1));
   map.add(hero);
@@ -237,13 +238,28 @@ export function makeGem() {
   const map = makeMinimap();
   // Face Radiant's corner toward the home view.
   map.rotation.y = 0.56;
+  // A brass armillary holds the cut stone above the working replay board.
+  const bezel = new Inlay();
+  bezel.arc(1.19, .055, gold, [0, 1.87, -.23], [0, 0, 0]);
+  bezel.arc(1.06, .032, mint, [0, 1.87, -.23], [.38, -.5, 0]);
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8;
+    const height = i % 4 ? .083 : .22;
+    bezel.jewel([height * .56, height, height * .56], i % 4 ? gold : mint,
+      [1.19 * Math.cos(a), 1.87 + 1.19 * Math.sin(a), -.23], [0, 0, a - Math.PI / 2]);
+  }
+  for (const side of [-1, 1]) {
+    bezel.add(new THREE.CylinderGeometry(.035, .14, .98, 6), gold, [side * .91, .75, -.23]);
+    bezel.jewel([.15, .36, .15], mint, [side * .91, 1.28, -.23]);
+  }
+  bezel.mount(map);
   group.add(map);
 
   // The gem hovers over the map it reads; only the gem bobs and turns.
   const rig = new THREE.Group();
   rig.name = 'gem-dota-rig';
   rig.position.y = 0.72;
-  rig.scale.setScalar(0.64);
+  rig.scale.setScalar(0.77);
   rig.userData.bobAmplitude = 0.075;
   rig.userData.bobSpeed = 1.25;
   group.add(rig);
@@ -317,26 +333,27 @@ export function makeWisp() {
   tail.name = 'wisp-tail';
   spirit.add(tail);
 
-  const coreMaterial = standard(PALETTE.cream, 0.16, 0.02, PALETTE.cyan, 3.6);
-  const core = solid(new THREE.SphereGeometry(0.49, 28, 20), coreMaterial);
+  const coreMaterial = standard(0x53d8ee, 0.24, 0.12, 0x18cfd5, .38);
+  const core = solid(new THREE.SphereGeometry(0.53, 18, 12), coreMaterial);
   core.position.y = 2.02;
-  core.scale.set(1, 1.05, 0.96);
+  core.scale.set(1, 1.12, 0.96);
   core.name = 'wisp-core';
   spirit.add(core);
 
-  const innerGlow = decoration(new THREE.Mesh(
-    new THREE.SphereGeometry(0.81, 24, 18),
-    softGlow(0x72f7e8, 0.31, 1.55),
-  ));
-  innerGlow.position.copy(core.position);
-  spirit.add(innerGlow);
-
-  const outerGlow = decoration(new THREE.Mesh(
-    new THREE.SphereGeometry(1.22, 22, 16),
-    softGlow(0x7beadd, 0.18, 2.15),
-  ));
-  outerGlow.position.copy(core.position);
-  spirit.add(outerGlow);
+  // A spectral familiar with a dark face, a tilted halo and swept wings.
+  const wings = new Inlay();
+  wings.add(new THREE.SphereGeometry(1, 14, 9).scale(.445, .32, .19), 0x07223f, [0, 2.04, .36]);
+  wings.arc(.5, .035, gold, [0, 2.86, 0], [1.32, 0, -.2]);
+  for (const side of [-1, 1]) {
+    wings.add(new THREE.SphereGeometry(1, 8, 5).scale(.049, .108, .042), 0xe2fffe, [side * .17, 2.06, .545], undefined, true);
+    wings.jewel([.145, .36, .15], mint, [side * .31, 2.47, -.04], [0, 0, -side * .46]);
+    for (let i = 0; i < 3; i++) {
+      wings.jewel([.135, .58 - i * .08, .07], [0x9afff5, 0x5fdcec, 0x7f94ff][i],
+        [side * (.83 - i * .043), 2.11 - i * .22, -.16], [.1, 0, -side * (1.0 + i * .34)]);
+    }
+  }
+  wings.jewel([.11, .18, .09], gold, [0, 1.55, .29]);
+  wings.mount(spirit).rotation.y = .86;
 
   const wispLight = new THREE.PointLight(0x6ff7e7, 3.2, 5, 2);
   wispLight.name = 'wisp-light';
@@ -354,7 +371,7 @@ export function makeWisp() {
     [-0.84, -0.5, 0.34, 0.045],
     [0.42, 0.82, -0.74, 0.055],
   ].forEach(([x, y, z, radius]) => {
-    const mote = new THREE.Mesh(new THREE.IcosahedronGeometry(radius, 1), moteMaterial);
+    const mote = new THREE.Mesh(new THREE.OctahedronGeometry(radius), moteMaterial);
     mote.position.set(x, y, z);
     decoration(mote);
     motes.add(mote);
@@ -362,7 +379,7 @@ export function makeWisp() {
   spirit.add(motes);
 
   const vapor = decoration(new THREE.InstancedMesh(
-    new THREE.SphereGeometry(1, 10, 8), softGlow(0x88f6e9, .32, 1.6), 12,
+    new THREE.SphereGeometry(1, 7, 5), softGlow(0x88f6e9, .32, 1.6), 12,
   ));
   vapor.name = 'wisp-vapor';
   vapor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -373,7 +390,7 @@ export function makeWisp() {
   const transcript = new THREE.Group();
   transcript.name = 'wisp-transcript';
   // To the home camera's right of the orb, facing it.
-  transcript.position.set(0.72, 1.62, -0.92);
+  transcript.position.set(0.87, 1.21, -1.05);
   transcript.rotation.set(-0.16, 0.91, 0);
   const screen = decoration(new THREE.Mesh(roundedPanel(0.92, 1.08, 0.04, 0.09), standard(0x0c2226, 0.4, 0.1, 0x0b3a3a, 0.35)));
   screen.position.z = -0.03;
@@ -417,7 +434,7 @@ function ellipsoid(
   position: [number, number, number],
   material: THREE.Material,
 ) {
-  const object = solid(new THREE.SphereGeometry(radius, 18, 12), material);
+  const object = solid(new THREE.SphereGeometry(radius, 12, 8), material);
   object.scale.set(...scale);
   object.position.set(...position);
   return object;
@@ -427,8 +444,8 @@ function ellipsoid(
 function krillShell(curve: THREE.CatmullRomCurve3, radii: number[]) {
   const positions: number[] = [];
   const indices: number[] = [];
-  const rings = 56;
-  const sides = 16;
+  const rings = 34;
+  const sides = 12;
   for (let ring = 0; ring <= rings; ring++) {
     const t = ring / rings;
     const center = curve.getPoint(t);
@@ -465,11 +482,11 @@ export function makeKrill() {
   group.userData.bobSpeed = 1.4;
 
   const shell = new THREE.MeshPhysicalMaterial({
-    color: 0xf06a40, roughness: 0.32, metalness: 0.02,
+    color: 0xff503b, roughness: 0.32, metalness: 0.02,
     clearcoat: 0.85, clearcoatRoughness: 0.2,
   });
-  const tailMaterial = standard(0xe5563b, 0.36, 0.02);
-  const bandMaterial = standard(0xc84a36, 0.45, 0.02);
+  const tailMaterial = standard(0x8b5dcb, 0.36, 0.02);
+  const bandMaterial = standard(0xffc777, 0.35, 0.22, 0xff8f48, .35);
   const legMaterial = standard(0xffb58a, 0.5, 0.02);
   const eyeMaterial = new THREE.MeshPhysicalMaterial({ color: 0x0b1018, roughness: 0.08, clearcoat: 1 });
   const antennaMaterial = standard(0xffa77a, 0.45, 0.02, 0xa84126, 0.06);
@@ -501,7 +518,7 @@ export function makeKrill() {
       point.z += Math.sin(angle) * radius * 0.72;
       return point;
     });
-    group.add(decoration(tube(points, 0.022, bandMaterial, 24)));
+    group.add(decoration(tube(points, 0.029, bandMaterial, 16)));
   }
 
   // A rounded carapace and a short rostrum make the head.
@@ -513,12 +530,25 @@ export function makeKrill() {
   rostrum.position.set(1.36, 2.24, 0);
   group.add(rostrum);
 
+  // Give the messenger a crest and paired, swept solar fins.
+  const fins = new Inlay();
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      fins.jewel([.66 - i * .08, .14, .075], [0xffb950, 0xff6454, 0xcc5195][i],
+        [-.15, 2.67 - i * .17, side * (.31 + i * .1)], [0, side * .55, -.57 + .24 * i]);
+    }
+    fins.add(new THREE.TorusGeometry(.14, .036, 4, 12), gold, [.53, 2.1, side * .392], [0, side * .16, 0]);
+    fins.add(new THREE.CylinderGeometry(.12, .12, .07, 12), ink, [.53, 2.1, side * .395], [Math.PI / 2, 0, 0]);
+    fins.jewel([.055, .09, .045], mint, [.53, 2.1, side * .44]);
+  }
+  fins.mount(group);
+
   // Big glossy eyes on short stalks, each with a catchlight.
   [-1, 1].forEach(side => {
     const base = new THREE.Vector3(1.0, 2.3, side * 0.2);
     const tip = new THREE.Vector3(1.12, 2.52, side * 0.34);
     group.add(tube([base, tip], 0.05, shell, 5));
-    const eye = solid(new THREE.SphereGeometry(0.15, 18, 12), eyeMaterial);
+    const eye = solid(new THREE.SphereGeometry(0.17, 12, 8), eyeMaterial);
     eye.position.copy(tip);
     group.add(eye);
     const glint = decoration(new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })));
@@ -551,6 +581,9 @@ export function makeKrill() {
     geometry.computeVertexNormals();
     antennae.add(decoration(new THREE.Mesh(geometry, antennaMaterial)));
   });
+  const tips = new Inlay();
+  for (const side of [-1, 1]) tips.jewel([.09, .13, .09], gold, [-1.5, 1.12, side * .58]);
+  tips.mount(antennae);
   group.add(antennae);
 
   // Short walking legs under the head and small swimmerets under the tail.
@@ -593,7 +626,7 @@ export function makeKrill() {
   [[0x9558b2, 0.14], [0x389826, 0.3], [0xcb3c33, 0.46]].forEach(([color, t], index) => {
     const center = spine.getPoint(t);
     const spot = decoration(new THREE.Mesh(
-      new THREE.SphereGeometry(0.075, 14, 10),
+      new THREE.SphereGeometry(0.075, 8, 6),
       new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.3, roughness: 0.3 }),
     ));
     spot.name = `krill-light-${index}`;
@@ -612,7 +645,7 @@ export function makeKrill() {
   pointer.position.set(-0.18, -0.22, 0.045);
   pointer.rotation.z = Math.PI - 0.5;
   bubble.add(pointer);
-  const dotGeometry = new THREE.SphereGeometry(0.05, 12, 8);
+  const dotGeometry = new THREE.SphereGeometry(0.05, 8, 5);
   const dotMaterial = standard(0x2b3440, 0.4, 0.05);
   [0, 1, 2].forEach(index => {
     const dot = decoration(new THREE.Mesh(dotGeometry, dotMaterial));

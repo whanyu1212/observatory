@@ -60,7 +60,8 @@ const ids = Object.keys(projects) as ProjectId[];
 // and one note outside the scale for the hidden island.
 const ISLAND_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 415.3];
 const SILENCE = ISLAND_NOTES.map(() => 0);
-// The explorer parks about two units beside a landmark, so arrival is judged a little wider.
+// Manual flight uses the inner radius. Autopilot parks a little wider to
+// clear the sculpture, still inside the departure radius at braking tolerance.
 const ARRIVAL_RADIUS = 2.3;
 const DEPARTURE_RADIUS = 2.7;
 
@@ -401,7 +402,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       const rep = world.group.getObjectByName(`mental-gym-rep-${index}`) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | undefined;
       if (rep) glowSources.push({ object: rep, color: new THREE.Color(0x8ff3e2), size: .6, intensity: () => rep.material.emissiveIntensity * .45 });
     });
-    addGlow('wisp-core', 0x7ff7ea, 3.4, .4);
+    addGlow('wisp-core', 0x7ff7ea, 3.4, .18);
     [0xa78bea, 0x8ac86d, 0xe78187].forEach((color, index) => addGlow(`nimble-antenna-${index}`, color, 1, .9));
     addGlow('nimble-handoff', 0xd9f991, 1.7, 1);
     addGlow('anatomy-core', 0x6fe0cf, 1.6, .6);
@@ -552,14 +553,14 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       if (cameraForward.lengthSq() < 0.001) cameraForward.set(0, 0, -1);
       cameraForward.normalize();
       cameraRight.crossVectors(cameraForward, camera.up).normalize();
-      target.addScaledVector(cameraRight, -2.05).addScaledVector(cameraForward, 0.3);
+      target.addScaledVector(cameraRight, -2.55).addScaledVector(cameraForward, 0.3);
       renderer.domElement.focus({ preventScroll: true });
       if (!motionRef.current) {
         current.copy(target);
         world.explorer.position.set(current.x, current.y + 1.58, current.z);
       }
       const destinationPoint = WORLD_POINTS[id];
-      if (current.distanceTo(destinationPoint) >= ARRIVAL_RADIUS) {
+      if (current.distanceToSquared(target) > .01 && current.distanceTo(destinationPoint) >= ARRIVAL_RADIUS) {
         settleControls();
         const aim = destinationPoint.clone();
         aim.y += 2.1;
@@ -628,7 +629,9 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       const candidates = ids.map((id, index) => {
         const button = labelRefs.current.get(id);
         if (!button) return null;
-        if (hiddenRef.current.includes(id)) {
+        // On phones the discovery card already identifies the selected model.
+        // Avoid pushing its marker onto the sculpture below the toolbar.
+        if (hiddenRef.current.includes(id) || (compact && focusedProject === id && document.activeElement !== button)) {
           labelOffsets.delete(id);
           button.style.opacity = '0';
           button.style.pointerEvents = 'none';
@@ -979,8 +982,11 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       });
       // Passing an island during manual flight must not start another close-up.
       // Holding only Shift still counts as hovering; steering keys mean passing by.
-      const arrivalAllowed = !pursuing && forwardInput === 0 && rightInput === 0 && (!targetProject || (nearest === targetProject && current.distanceToSquared(target) <= .01));
-      if (nearest && arrivalAllowed && nearestDistance < ARRIVAL_RADIUS && arrivedAt !== nearest) {
+      const arrived = targetProject
+        ? nearest === targetProject && remaining <= .1
+        : nearestDistance < ARRIVAL_RADIUS;
+      const arrivalAllowed = !pursuing && forwardInput === 0 && rightInput === 0 && arrived;
+      if (nearest && arrivalAllowed && arrivedAt !== nearest) {
         arrivedAt = nearest;
         onArriveRef.current(nearest);
         const note = ISLAND_NOTES[ids.indexOf(nearest)];
