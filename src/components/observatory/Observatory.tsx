@@ -146,6 +146,9 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     setWorldCommand(previous => ({ ...request, seq: (previous?.seq ?? 0) + 1 }));
   };
   const commands = useMemo<Command[]>(() => {
+    // Saved discoveries are browser-only. Build hints when the menu opens,
+    // keeping the initial client markup identical to the server's.
+    if (!paletteOpen) return [];
     let charted: string[] = [];
     try { charted = JSON.parse(localStorage.getItem('hanyu:charted') ?? '[]'); } catch { /* Unmarked without storage. */ }
     const islands = (Object.keys(projects) as ProjectId[]).filter(id => !projects[id].secret);

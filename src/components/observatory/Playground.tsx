@@ -1,7 +1,9 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, Compass, Flag, Lock, MousePointer2, Move, Pause, Play, Route, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Compass, Lock, MousePointer2, Move, Pause, Play, Route, Sparkles, X } from 'lucide-react';
 import { projects, type ProjectId, type PublicProjectId } from './curiosity';
 import { describePush, type RepoStatsMap } from '@/lib/repoStats';
+import { readRoute } from './constellation';
+import { StarMap } from './StarMap';
 import { scrollExitProgress } from './scrollExit';
 import { singaporeClock } from './localTime';
 import { $auroraUnlocked, $cometCatches, recordAllCharted, recordCometCatch } from '@/stores/progressStore';
@@ -42,7 +44,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
   useEffect(() => {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(CHARTED_KEY) ?? '[]');
-      if (Array.isArray(saved)) setDiscovered(publicIds.filter(id => saved.includes(id)));
+      setDiscovered(readRoute(saved, publicIds));
     } catch { /* Without storage, the logbook starts fresh each visit. */ }
   }, []);
   // Hanyu's time in Singapore, refreshed every half minute; client-only to avoid a hydration mismatch.
@@ -109,6 +111,9 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     recordAllCharted();
     if (!hadAurora) setToast('Every island charted. Aurora unlocked: find it under Spectrum.');
   }, [chartedCount]);
+  const [mapOpen, setMapOpen] = useState(false);
+  const openMap = () => { setMenuOpen(false); setMapOpen(true); };
+  useEffect(() => { if (!active || paletteOpen) setMapOpen(false); }, [active, paletteOpen]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -180,7 +185,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
   // With motion paused nothing moves on by itself; the visitor steps through with Next stop.
   const dwellLeft = useRef(TOUR_DWELL);
   useEffect(() => { dwellLeft.current = TOUR_DWELL; }, [tour?.stop]);
-  const suspended = !active || paletteOpen || panelProject !== null;
+  const suspended = !active || mapOpen || paletteOpen || panelProject !== null;
   const dwelling = Boolean(tour && motionEnabled && !tour.paused && arrived === tourStop && !suspended && !receded);
   useEffect(() => {
     if (!dwelling) return;
@@ -255,12 +260,13 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
 
     <div className="playground-bottom">
       <div className="playground-actions">
-        <span className="playground-logbook obs-mono" data-complete={chartedCount === publicIds.length} aria-label={`${chartedCount} of ${publicIds.length} islands charted`}>
-          <span className="playground-logbook-bar" aria-hidden="true"><i style={{ width: `${chartedCount / publicIds.length * 100}%` }} /></span>
-          {chartedCount === publicIds.length ? 'ALL ISLANDS CHARTED' : `${String(chartedCount).padStart(2, '0')}/${publicIds.length} CHARTED`}
-        </span>
+        <button className="playground-logbook" onClick={openMap} aria-haspopup="dialog"
+          aria-label={`My constellation, ${chartedCount} of ${publicIds.length} stars. Open star map`} title="Open your constellation">
+          <Sparkles size={15} aria-hidden="true" /><span className="map-label">My constellation</span>
+          <span className="obs-mono">{chartedCount}/{publicIds.length}</span>
+        </button>
         <button className="playground-tour-button" onClick={tour ? leaveProject : startTour} aria-pressed={Boolean(tour)}><Route size={14} aria-hidden="true" />{tour ? 'End tour' : <><span className="playground-tour-full">Take the tour<span className="playground-tour-length"> · 1 min</span></span><span className="playground-tour-short">Tour</span></>}</button>
-        <button ref={menuButton} aria-expanded={menuOpen} aria-controls="world-project-menu" onClick={() => setMenuOpen(value => !value)}><Compass size={14} /> Featured projects <span className="obs-mono playground-count-total">{String(listedIds.length).padStart(2, '0')}</span><span className="obs-mono playground-count-charted" aria-hidden="true">{chartedCount}/{publicIds.length}</span></button>
+        <button ref={menuButton} aria-expanded={menuOpen} aria-controls="world-project-menu" onClick={() => setMenuOpen(value => !value)}><Compass size={14} /> Featured projects <span className="obs-mono playground-count-total">{String(listedIds.length).padStart(2, '0')}</span></button>
         <button onClick={onToggleMotion} aria-label={motionEnabled ? 'Pause motion' : 'Enable motion'} aria-pressed={motionEnabled}>{motionEnabled ? <Pause size={14} /> : <Play size={14} />}<span className="playground-motion-label">{motionEnabled ? 'Pause motion' : 'Enable motion'}</span></button>
       </div>
     </div>
@@ -288,7 +294,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
         ? <span className="obs-mono"><Route size={12} /> TOUR · {tour.stop + 1} OF {TOUR_STOPS.length}</span>
         : project.secret
           ? <span className="obs-mono playground-private"><Lock size={12} /> PRIVATE · IN PROGRESS</span>
-          : <span className="obs-mono"><Flag size={12} /> PROJECT DISCOVERED</span>}<button aria-label={onTour ? 'End tour' : 'Close discovery'} onClick={returnToWorld}><X size={17} /></button></div>
+          : <button className="obs-mono discovery-star" onClick={openMap} aria-haspopup="dialog"><Sparkles size={13} /> {chartedCount === publicIds.length ? 'CONSTELLATION COMPLETE' : 'MY CONSTELLATION · ' + chartedCount + '/' + publicIds.length} <ArrowUpRight size={12} /></button>}<button aria-label={onTour ? 'End tour' : 'Close discovery'} onClick={returnToWorld}><X size={17} /></button></div>
       {onTour && motionEnabled && <span className="playground-tour-progress" data-running={dwelling} aria-hidden="true"><i key={tour.stop} style={{ animationDuration: `${TOUR_DWELL}ms` }} /></span>}
       {project.secret && <p className="playground-secret-note">You found something I haven't shipped yet.</p>}
       <h2>{project.name}</h2><p className="playground-question">{project.question}</p>
@@ -309,5 +315,6 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
         </>}
       </div>
     </aside>}
+    {mapOpen && <StarMap route={discovered} total={publicIds.length} close={() => setMapOpen(false)} />}
   </section>;
 }

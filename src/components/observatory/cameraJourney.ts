@@ -33,8 +33,9 @@ export function createCameraJourney(position: Vector3, target: Vector3) {
         elapsed: 0, restoring: false,
       };
     },
-    restore() {
+    restore(overview?: Pose) {
       flight = null;
+      if (overview) saved = { position: overview.position.clone(), target: overview.target.clone() };
       if (saved) transition = { from: pose(), to: saved, elapsed: 0, restoring: true };
     },
     interrupt() {

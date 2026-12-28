@@ -8,23 +8,11 @@ import { createAsteroidGeometry, createIslandRockGeometry } from './rockGeometry
 import { batchStaticParts } from './staticParts';
 import { createRockMaterial } from './rockSurface';
 import { makeAlphaWorkbench, makeSignalBuoy } from './alphaWorkbench';
+import { islandPositions } from './islandPositions';
 
-export const WORLD_POINTS: Record<ProjectId, THREE.Vector3> = {
-  // Island origins: Y is the elevation of the whole island, including its sculpture.
-  // Leave an open launch area: projects sit about 12% farther from the home rock.
-  'gem-dota': new THREE.Vector3(-2.13, 2.4, -8.56),
-  wisp: new THREE.Vector3(-3.58, 2.6, 5.78),
-  krill: new THREE.Vector3(-9.52, -0.9, 12.94),
-  opencouch: new THREE.Vector3(6.27, -1.9, -6.43),
-  nimble: new THREE.Vector3(9.86, 2.9, -10.69),
-  quantrl: new THREE.Vector3(-1.46, -0.6, 15.63),
-  'fractional-bonds': new THREE.Vector3(12.1, 0.2, 6.22),
-  'shipping-ml': new THREE.Vector3(16.91, -1.2, -3.63),
-  'mental-gym': new THREE.Vector3(5.38, 1.2, 9.7),
-  'claude-code-anatomy': new THREE.Vector3(-7.73, 1.4, -3.97),
-  // Hidden directly behind the ringed planet as seen from the home view.
-  'alpha-workbench': new THREE.Vector3(-7.0, -2.4, -41.1),
-};
+export const WORLD_POINTS = Object.fromEntries(
+  Object.entries(islandPositions).map(([id, xyz]) => [id, new THREE.Vector3(...xyz)]),
+) as Record<ProjectId, THREE.Vector3>;
 
 /** Beyond the map's far edge, a corridor leads past the planet to the hidden island. */
 export const SECRET_CORRIDOR = { minX: -13, maxX: 3, minZ: -46 };

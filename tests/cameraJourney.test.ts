@@ -132,3 +132,18 @@ test('taking the controls during a flight stops automated movement', () => {
   assert.deepEqual(position, stopped);
   assert.equal(journey.flying, false);
 });
+
+test('the constellation reveal becomes the return view for the next island', () => {
+  const { journey, position, target } = setup();
+  journey.focus(new Vector3(2, 2, 4), 15);
+  finish(journey);
+  const overview = { position: new Vector3(20, 22, 28), target: new Vector3(0, 1, 0) };
+  journey.restore(overview);
+  finish(journey);
+  journey.focus(new Vector3(3, 3, 6), 15);
+  finish(journey);
+  journey.restore();
+  finish(journey);
+  assert.deepEqual(position, overview.position);
+  assert.deepEqual(target, overview.target);
+});

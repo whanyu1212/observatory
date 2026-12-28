@@ -18,6 +18,7 @@ import { createGlowSprites, type GlowSource } from './glowSprites';
 import { createFlightFeel } from './flightFeel';
 import { createRepoSignals } from './repoSignals';
 import { scrollExitProgress } from './scrollExit';
+import { createConstellationLayer } from './constellationLayer';
 import { createLogbookFlags } from './logbookFlags';
 import { createComet } from './comet';
 import { $cometWakeUnlocked } from '@/stores/progressStore';
@@ -285,6 +286,16 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
     const hoverPointer = new THREE.Vector2();
     let hoverPending = false;
     const landmarks = ids.map(id => ({ id, root: world.group.getObjectByName(`landmark-${id}`)!, lift: 0 }));
+    // Float each star just above the landmark, clear of the label at home.
+    const constellation = createConstellationLayer(Object.fromEntries(
+      ids.filter(id => !projects[id].secret).map(id => {
+        const star = WORLD_POINTS[id].clone();
+        star.y += world.labelOffsets[id] + 1.45;
+        return [id, star];
+      }),
+    ));
+    scene.add(constellation.object);
+    let legLength = 0;
     const journey = createCameraJourney(camera.position, controls.target);
     let focusedProject: ProjectId | null = null;
     let arrivalReaction = 1;
@@ -329,7 +340,14 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
           }
         }
         journey.focus(point, distance, revealViews[id]);
-      } else if (!journey.flying) journey.restore();
+      } else if (!journey.flying) {
+        // Leave the tenth project readable. Its first dismissal unveils the whole map.
+        if (constellation.complete) {
+          constellation.celebrate();
+          const radius = Math.min(controls.maxDistance, homeDistance * 1.14);
+          journey.restore({ position: homeTarget.clone().addScaledVector(homeDirection, radius), target: homeTarget });
+        } else journey.restore();
+      }
       interactiveUntil = motionRef.current ? performance.now() + 1400 : 0;
       labelsDirty = true;
       wake();
@@ -545,7 +563,8 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
         settleControls();
         const aim = destinationPoint.clone();
         aim.y += 2.1;
-        journey.depart(aim, current.distanceTo(target));
+        legLength = current.distanceTo(target);
+        journey.depart(aim, legLength);
         arrivedAt = null;
       } else {
         if (journey.flying) journey.interrupt();
@@ -976,6 +995,8 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       const themeBlending = sceneTheme.update(dt);
       repoSignals.update(dt, animate);
       const raisingFlags = logbook.update(dt, animate);
+      const progress = legLength > 0 ? THREE.MathUtils.clamp(1 - remaining / legLength, 0, 1) : 1;
+      constellation.update(chartedRef.current, targetProject, progress, dt, animate, height, controls.getDistance());
       const canSpawnComet = !focusedProject && !touringRef.current && exitProgress < .3;
       const cometEvent = comet.update(dt, animate, canSpawnComet, world.explorer.position, boost > .4);
       if (cometEvent) {
