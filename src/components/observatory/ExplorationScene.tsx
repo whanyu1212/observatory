@@ -37,6 +37,7 @@ export type ExplorationSceneProps = {
   repoStats: RepoStatsMap;
   /** Islands this visitor has charted, across visits: each gets a planted flag. */
   charted: ProjectId[];
+  routeRevision: number;
   /** 0 at night in Singapore, 1 through the day: the world's light follows it. */
   daylight: number;
   /** Called when the explorer catches a comet, and when one escapes. */
@@ -137,11 +138,12 @@ function ProjectButton({ id, index, stats, buttonRef, onChoose, onLook }: {
   );
 }
 
-export function ExplorationScene({ destination, selectedProject, suspended, hiddenProjects, repoStats, charted, daylight, onCometCaught, onCometMissed, touring, navigationRequest, motionEnabled, onChoose, onArrive, onDepart, onReady }: ExplorationSceneProps) {
+export function ExplorationScene({ destination, selectedProject, suspended, hiddenProjects, repoStats, charted, routeRevision, daylight, onCometCaught, onCometMissed, touring, navigationRequest, motionEnabled, onChoose, onArrive, onDepart, onReady }: ExplorationSceneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const labelRefs = useRef(new Map<ProjectId, HTMLButtonElement>());
   const navigateRef = useRef<(id: ProjectId) => void>(() => undefined);
   const cameraActionsRef = useRef<CameraActions>(emptyCameraActions);
+  const restartRef = useRef<(() => void) | null>(null);
   const focusRef = useRef<(id: ProjectId | null) => void>(() => undefined);
   const lookingAtRef = useRef<ProjectId | null>(null);
   const onChooseRef = useRef(onChoose);
@@ -479,7 +481,8 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       wake();
     };
 
-    const current = new THREE.Vector3(0, 0, 0.4);
+    const launchPoint = new THREE.Vector3(0, 0, 0.4);
+    const current = launchPoint.clone();
     const target = current.clone();
     const projected = new THREE.Vector3();
     const cameraForward = new THREE.Vector3();
@@ -1118,6 +1121,27 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       },
     };
 
+    // A new route also cancels a suspended flight. Reuse the existing canvas
+    // and move the ship off its last island before arrival checks resume.
+    restartRef.current = () => {
+      keys.clear();
+      pursuing = false;
+      focusedProject = targetProject = arrivedAt = null;
+      hoveredProject = lookingAtRef.current = null;
+      hoverPending = false;
+      legLength = boost = catchPulse = 0;
+      arrivalReaction = 1;
+      current.copy(launchPoint);
+      target.copy(launchPoint);
+      explorerTargetQuat.identity();
+      headingQuat.identity();
+      labelOffsets.clear();
+      labelsDirty = true;
+      forceDraw = true;
+      cameraActionsRef.current.reset();
+      renderer.domElement.focus({ preventScroll: true });
+    };
+
     const scheduleFrame = () => {
       if (disposed || frame || !visible || !documentVisible || suspendedRef.current) return;
       frame = requestAnimationFrame(render);
@@ -1334,6 +1358,7 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
       disposed = true;
       stop();
       navigateRef.current = () => undefined;
+      restartRef.current = null;
       cameraActionsRef.current = emptyCameraActions;
       focusRef.current = () => undefined;
       wakeRef.current = () => undefined;
@@ -1388,6 +1413,10 @@ export function ExplorationScene({ destination, selectedProject, suspended, hidd
   useEffect(() => {
     if (destination) navigateRef.current(destination);
   }, [destination, navigationRequest]);
+
+  useEffect(() => {
+    if (routeRevision > 0) restartRef.current?.();
+  }, [routeRevision]);
 
   useEffect(() => { focusRef.current(selectedProject); }, [selectedProject]);
 

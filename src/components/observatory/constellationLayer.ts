@@ -109,7 +109,10 @@ export function createConstellationLayer(anchors: Partial<Record<ProjectId, THRE
            dt: number, animate: boolean, height: number, distance: number) {
       if (ids !== route || destination !== course) {
         const path = ids.filter(id => anchors[id]);
-        if (route && path.length > stars) {
+        if (!path.length) {
+          pendingReveal = false;
+          celebration = ignition = 0;
+        } else if (route && path.length > stars) {
           ignition = 1;
           if (path.length === total) pendingReveal = true;
         }

@@ -1,9 +1,9 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, Compass, Lock, MousePointer2, Move, Pause, Play, Route, Sparkles, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Compass, Lock, MousePointer2, Move, Pause, Play, Route, X } from 'lucide-react';
 import { projects, type ProjectId, type PublicProjectId } from './curiosity';
 import { describePush, type RepoStatsMap } from '@/lib/repoStats';
 import { readRoute } from './constellation';
-import { StarMap } from './StarMap';
+import { ConstellationIcon, StarMap } from './StarMap';
 import { scrollExitProgress } from './scrollExit';
 import { singaporeClock } from './localTime';
 import { $auroraUnlocked, $cometCatches, recordAllCharted, recordCometCatch } from '@/stores/progressStore';
@@ -111,6 +111,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     recordAllCharted();
     if (!hadAurora) setToast('Every island charted. Aurora unlocked: find it under Spectrum.');
   }, [chartedCount]);
+  const [routeRevision, setRouteRevision] = useState(0);
   const [mapOpen, setMapOpen] = useState(false);
   const openMap = () => { setMenuOpen(false); setMapOpen(true); };
   useEffect(() => { if (!active || paletteOpen) setMapOpen(false); }, [active, paletteOpen]);
@@ -129,6 +130,21 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     setArrived(null);
     setDestination(null);
     setTour(null);
+  };
+  const startNewRoute = () => {
+    // Reset the public itinerary only. Comets, Aurora and secret discoveries
+    // belong to the visitor across routes.
+    let message = 'New route. Choose your first island.';
+    try { localStorage.removeItem(CHARTED_KEY); }
+    catch { message = 'New route for this visit only.'; }
+    leaveProject();
+    setMapOpen(false);
+    setDiscovered([]);
+    setRouteRevision(value => value + 1);
+    setToast(message);
+    if (window.matchMedia('(max-width: 700px)').matches) {
+      sectionRef.current?.scrollIntoView({ block: 'end', behavior: 'instant' });
+    }
   };
   const returnToWorld = () => {
     leaveProject();
@@ -254,7 +270,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     <div className="playground-world">
       {/* Once built, retain the camera and renderer across section changes. */}
       <Suspense fallback={<div className="playground-loading" role="status">Assembling a little universe…</div>}>
-        {(active || ready) && <ExplorationScene destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onChoose={go} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
+        {(active || ready) && <ExplorationScene destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} routeRevision={routeRevision} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onChoose={go} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
       </Suspense>
     </div>
 
@@ -262,7 +278,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
       <div className="playground-actions">
         <button className="playground-logbook" onClick={openMap} aria-haspopup="dialog"
           aria-label={`My constellation, ${chartedCount} of ${publicIds.length} stars. Open star map`} title="Open your constellation">
-          <Sparkles size={15} aria-hidden="true" /><span className="map-label">My constellation</span>
+          <ConstellationIcon size={17} /><span className="map-label">My constellation</span>
           <span className="obs-mono">{chartedCount}/{publicIds.length}</span>
         </button>
         <button className="playground-tour-button" onClick={tour ? leaveProject : startTour} aria-pressed={Boolean(tour)}><Route size={14} aria-hidden="true" />{tour ? 'End tour' : <><span className="playground-tour-full">Take the tour<span className="playground-tour-length"> · 1 min</span></span><span className="playground-tour-short">Tour</span></>}</button>
@@ -294,7 +310,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
         ? <span className="obs-mono"><Route size={12} /> TOUR · {tour.stop + 1} OF {TOUR_STOPS.length}</span>
         : project.secret
           ? <span className="obs-mono playground-private"><Lock size={12} /> PRIVATE · IN PROGRESS</span>
-          : <button className="obs-mono discovery-star" onClick={openMap} aria-haspopup="dialog"><Sparkles size={13} /> {chartedCount === publicIds.length ? 'CONSTELLATION COMPLETE' : 'MY CONSTELLATION · ' + chartedCount + '/' + publicIds.length} <ArrowUpRight size={12} /></button>}<button aria-label={onTour ? 'End tour' : 'Close discovery'} onClick={returnToWorld}><X size={17} /></button></div>
+          : <button className="obs-mono discovery-star" onClick={openMap} aria-haspopup="dialog"><ConstellationIcon size={15} /> {chartedCount === publicIds.length ? 'CONSTELLATION COMPLETE' : 'MY CONSTELLATION · ' + chartedCount + '/' + publicIds.length} <ArrowUpRight size={12} /></button>}<button aria-label={onTour ? 'End tour' : 'Close discovery'} onClick={returnToWorld}><X size={17} /></button></div>
       {onTour && motionEnabled && <span className="playground-tour-progress" data-running={dwelling} aria-hidden="true"><i key={tour.stop} style={{ animationDuration: `${TOUR_DWELL}ms` }} /></span>}
       {project.secret && <p className="playground-secret-note">You found something I haven't shipped yet.</p>}
       <h2>{project.name}</h2><p className="playground-question">{project.question}</p>
@@ -315,6 +331,6 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
         </>}
       </div>
     </aside>}
-    {mapOpen && <StarMap route={discovered} total={publicIds.length} close={() => setMapOpen(false)} />}
+    {mapOpen && <StarMap onNewRoute={startNewRoute} route={discovered} total={publicIds.length} close={() => setMapOpen(false)} />}
   </section>;
 }

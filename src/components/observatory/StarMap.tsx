@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
-import { Download, X } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Download, Plus, X } from 'lucide-react';
 import { projects, type ProjectId } from './curiosity';
 import { islandPositions } from './islandPositions';
 
@@ -12,7 +12,25 @@ function project(id: ProjectId) {
   return { id, x: Math.round(500 + (.814 * x - .581 * z) * 22), y: Math.round(392 + (.581 * x + .814 * z - 2) * 17) };
 }
 
-export function StarMap({ route, total, close }: { route: ProjectId[]; total: number; close: () => void }) {
+export function ConstellationIcon({ size }: { size: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M4 15 11 5l9 6-6 9" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    <circle cx="4" cy="15" r="2.7" /><circle cx="14" cy="20" r="2.3" />
+    <path d="M11 0 12.6 3.4 16 5l-3.4 1.6L11 10 9.4 6.6 6 5l3.4-1.6Z M20 7l1.3 2.7L24 11l-2.7 1.3L20 15l-1.3-2.7L16 11l2.7-1.3Z" />
+  </svg>;
+}
+
+interface StarMapProps {
+  route: ProjectId[];
+  total: number;
+  close: () => void;
+  onNewRoute: () => void;
+}
+
+export function StarMap({ route, total, close, onNewRoute }: StarMapProps) {
+  const [confirming, setConfirming] = useState(false);
+  const messageId = useId();
+  const secondary = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
@@ -37,7 +55,12 @@ export function StarMap({ route, total, close }: { route: ProjectId[]; total: nu
     : 'Each new island adds a star in the order you discovered it.';
 
   return <dialog className="star-map" aria-label="My constellation" ref={dialog}
-    onCancel={close} onClick={event => { if (event.target === dialog.current) close(); }}>
+    onCancel={event => {
+      event.preventDefault();
+      if (!confirming) return close();
+      setConfirming(false);
+      secondary.current?.focus();
+    }} onClick={event => { if (event.target === dialog.current) close(); }}>
     <div className="star-map-sheet">
       <button className="star-map-close" aria-label="Close star map" onClick={close}><X size={19} /></button>
       <svg ref={card} role="img" viewBox="0 0 1000 940" width="1000" height="940"
@@ -102,9 +125,18 @@ export function StarMap({ route, total, close }: { route: ProjectId[]; total: nu
         {!route.length && <text x="72" y="760" fontSize="28">Follow your curiosity.</text>}
       </svg>
       <div className="star-map-footer">
-        <p>{hint}</p>
-        {route.length ? <button onClick={download}><Download size={15} /> Save star map</button>
-          : <button onClick={close}>Explore islands</button>}
+        <p id={messageId} role="status">{confirming
+          ? 'Clear this constellation and return home? You keep your unlocks and secret islands.'
+          : hint}</p>
+        {route.length ? <div className="star-map-actions">
+          <button ref={secondary} className="star-map-secondary" aria-describedby={messageId}
+            onClick={() => setConfirming(value => !value)}>
+            {confirming ? 'Cancel' : <><Plus size={16} aria-hidden="true" /> New route</>}
+          </button>
+          {confirming
+            ? <button key="start" onClick={onNewRoute} aria-describedby={messageId}>Start new route</button>
+            : <button key="save" onClick={download}><Download size={15} aria-hidden="true" /> Save star map</button>}
+        </div> : <button onClick={close}>Explore islands</button>}
       </div>
     </div>
   </dialog>;

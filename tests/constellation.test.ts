@@ -61,3 +61,42 @@ test('returning with a completed map does not replay the celebration', () => {
   assert.equal(layer.complete, false);
   assert.equal(layer.object.material.uniforms.flare.value, 0);
 });
+
+test('a fresh route clears a pending reveal and can complete again in a different order', () => {
+  const layer = createConstellationLayer(anchors);
+  const { geometry, material } = layer.object;
+  layer.update(islands.slice(0, 2), 'nimble', .7, .016, true, 640, 32);
+  layer.update(islands, null, 1, .016, true, 640, 32);
+  assert.equal(layer.complete, true);
+  layer.update(['alpha-workbench'], null, 0, .016, true, 640, 32);
+  assert.equal(layer.complete, false);
+  assert.equal(layer.object.visible, false);
+  assert.equal(geometry.drawRange.count, 0);
+
+  const reverse = [...islands].reverse();
+  layer.update(reverse, null, 1, .016, true, 640, 32);
+  assert.equal(layer.complete, true);
+  assert.equal(geometry.getAttribute('position').getZ(0), anchors.nimble.z);
+  layer.celebrate();
+  layer.update(reverse, null, 1, .8, true, 640, 32);
+  assert.ok(material.uniforms.reveal.value > 0);
+  layer.update([], null, 0, .016, true, 640, 32);
+  layer.update(['krill'], null, 1, .016, true, 640, 32);
+  assert.equal(material.uniforms.reveal.value, 0);
+  assert.equal(geometry.drawRange.count, 6);
+});
+
+test('reset during a flight removes the preview without replacing the layer buffers', () => {
+  const layer = createConstellationLayer(anchors);
+  const { geometry } = layer.object;
+  const positions = geometry.getAttribute('position');
+  layer.update(['wisp'], 'krill', .5, .016, true, 640, 32);
+  assert.equal(geometry.drawRange.count, 12);
+  layer.update([], null, 0, .016, false, 640, 32);
+  assert.equal(layer.object.visible, false);
+  assert.equal(geometry.drawRange.count, 0);
+  layer.update(['nimble'], null, 1, .016, false, 640, 32);
+  assert.equal(geometry.getAttribute('position'), positions);
+  assert.equal(positions.getZ(0), anchors.nimble.z);
+  assert.equal(geometry.drawRange.count, 6);
+});
