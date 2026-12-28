@@ -85,3 +85,50 @@ test('reset discards the old saved viewpoint', () => {
   finish(journey);
   assert.deepEqual(position, new Vector3(10, 20, 30));
 });
+
+test('a flight follows distance travelled, widens halfway and settles at the original radius', () => {
+  const { position, target, journey, initial, initialTarget } = setup();
+  const destination = new Vector3(20, 2, -3);
+  const radius = initial.distanceTo(initialTarget);
+  journey.depart(destination, 20);
+  journey.update(.02, true, 20);
+  assert.ok(position.distanceTo(initial) < 1e-9);
+  journey.update(.02, true, 10);
+  assert.ok(target.distanceTo(initialTarget.lerp(destination, .5)) < 1e-9);
+  assert.ok(position.distanceTo(target) > radius);
+  journey.update(.02, true, 0);
+  assert.ok(target.distanceTo(destination) < 1e-9);
+  assert.ok(Math.abs(position.distanceTo(target) - radius) < 1e-9);
+  assert.equal(journey.active, false);
+});
+
+test('retargeting mid-flight keeps the current framing and the first return pose', () => {
+  const { position, target, journey, initial, initialTarget } = setup();
+  journey.depart(new Vector3(6, 1, 3), 8);
+  journey.update(.02, true, 4);
+  const atTurn = position.clone();
+  const next = new Vector3(-7, 1, 8);
+  journey.depart(next, 14);
+  journey.update(.02, true, 14);
+  assert.ok(position.distanceTo(atTurn) < 1e-9);
+  journey.update(0, false, 10);
+  assert.equal(journey.active, false);
+  assert.ok(target.distanceTo(next) < 1e-9);
+  journey.focus(next, 16);
+  finish(journey);
+  journey.restore();
+  finish(journey);
+  assert.deepEqual(position, initial);
+  assert.deepEqual(target, initialTarget);
+});
+
+test('taking the controls during a flight stops automated movement', () => {
+  const { position, journey } = setup();
+  journey.depart(new Vector3(-8, 2, -2), 10);
+  journey.update(.02, true, 6);
+  journey.interrupt();
+  const stopped = position.clone();
+  finish(journey);
+  assert.deepEqual(position, stopped);
+  assert.equal(journey.flying, false);
+});

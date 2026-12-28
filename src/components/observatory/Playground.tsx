@@ -138,6 +138,14 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     if (!active) { setArrived(null); setMenuOpen(false); setTour(null); }
   }, [active]);
   const flyTo = (id: ProjectId) => {
+    // A phone's project menu can scroll the selected island off the top.
+    const section = sectionRef.current;
+    if (section && window.matchMedia('(max-width: 700px)').matches) {
+      const bounds = section.getBoundingClientRect();
+      if (bounds.bottom < window.innerHeight - 10 || bounds.bottom > window.innerHeight + 10) {
+        section.scrollIntoView({ block: 'end', behavior: motionEnabled ? 'smooth' : 'instant' });
+      }
+    }
     setArrived(null);
     setDestination(id);
     setNavigationRequest(value => value + 1);
@@ -187,7 +195,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
   // Commands from the menu arrive with a fresh sequence number; bring the world into view first.
   useEffect(() => {
     if (!command) return;
-    if (window.scrollY > 40) window.scrollTo({ top: 0, behavior: motionEnabled ? 'smooth' : 'auto' });
+    if (window.scrollY > 40 && !window.matchMedia('(max-width: 700px)').matches) window.scrollTo({ top: 0, behavior: motionEnabled ? 'smooth' : 'auto' });
     if (command.kind === 'tour') startTour();
     else go(command.id);
   }, [command?.seq]);
@@ -241,7 +249,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
     <div className="playground-world">
       {/* Once built, retain the camera and renderer across section changes. */}
       <Suspense fallback={<div className="playground-loading" role="status">Assembling a little universe…</div>}>
-        {(active || ready) && <ExplorationScene destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
+        {(active || ready) && <ExplorationScene destination={destination} selectedProject={arrived} suspended={suspended} hiddenProjects={hiddenProjects} repoStats={repoStats} charted={charted} daylight={clock?.daylight ?? 1} onCometCaught={cometCaught} onCometMissed={cometMissed} touring={Boolean(tour)} navigationRequest={navigationRequest} motionEnabled={motionEnabled} onChoose={go} onArrive={arrive} onDepart={leaveProject} onReady={() => setReady(true)} />}
       </Suspense>
     </div>
 
@@ -259,7 +267,7 @@ export function Playground({ repoStats, panelProject, active, paletteOpen, motio
 
     {menuOpen && <div ref={menuRef} id="world-project-menu" className="playground-menu" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } }}>
       <div className="playground-menu-heading obs-mono">FEATURED PROJECTS<button aria-label="Close project menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }}><X size={16} /></button></div>
-      {listedIds.map(id => <button key={id} data-project={id} onClick={() => { go(id); menuButton.current?.focus(); }}><span className="obs-mono">{String(projectIds.indexOf(id) + 1).padStart(2, '0')}</span><span>{projects[id].name}{projects[id].secret && <em className="playground-menu-private"> · private</em>}</span>{discovered.includes(id) ? <Check size={14} aria-label="Discovered" /> : <ArrowUpRight size={14} />}</button>)}
+      {listedIds.map(id => <button key={id} data-project={id} onClick={() => { go(id); menuButton.current?.focus({ preventScroll: true }); }}><span className="obs-mono">{String(projectIds.indexOf(id) + 1).padStart(2, '0')}</span><span>{projects[id].name}{projects[id].secret && <em className="playground-menu-private"> · private</em>}</span>{discovered.includes(id) ? <Check size={14} aria-label="Discovered" /> : <ArrowUpRight size={14} />}</button>)}
     </div>}
 
     <button className="playground-return" data-visible={receded} tabIndex={receded ? 0 : -1} aria-hidden={!receded}

@@ -77,7 +77,7 @@ a.playground-primary { display: flex; align-items: center; gap: 8px; font-size: 
   .playground-menu { bottom: 110px; right: 20px; }
   .playground-discovery { bottom: 115px; right: 20px; padding: 18px; }
 }
-@media (pointer: coarse) { .playground-orbit-hint { display: none; } .playground-touch-hint { display: inline; } }
+@media (pointer: coarse), (max-width: 700px) { .playground-orbit-hint { display: none; } .playground-touch-hint { display: inline; } }
 @media (max-width: 370px) { .playground-intro h1 { font-size: 41px; } .playground-intro { padding-left: 20px; } .playground-controls { margin-left: 20px; margin-right: 20px; min-width: 0; width: calc(100% - 40px); max-width: none; } }
 
 /* The explorer's logbook: how many islands this visitor has charted. */

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scenePixelRatio, shouldRefreshShadows } from '../src/components/observatory/renderBudget.ts';
+import { easeLabelOffset, orbitDamping, scenePixelRatio, shouldRefreshShadows } from '../src/components/observatory/renderBudget.ts';
 
 test('a compact world stays sharp without supersampling beyond 2x', () => {
   assert.equal(scenePixelRatio(390, 573, 3), 2);
@@ -25,4 +25,23 @@ test('shadows update at half the idle and interactive render rates', () => {
 test('a forced or paused draw always gets fresh shadows', () => {
   assert.equal(shouldRefreshShadows(0, false, true), true);
   assert.equal(shouldRefreshShadows(0, true, true), true);
+});
+
+test('orbit damping consumes the same turn over 100ms across display rates', () => {
+  for (const dragging of [false, true]) {
+    const remaining = [30, 60, 90, 120].map(rate => (1 - orbitDamping(1 / rate, dragging)) ** (rate / 10));
+    assert.ok(Math.max(...remaining) - Math.min(...remaining) < 1e-9);
+  }
+  assert.ok(orbitDamping(.016, true) > orbitDamping(.016, false));
+});
+
+test('label collision offsets settle without snapping or overshooting', () => {
+  let value = -95;
+  for (let i = 0; i < 60; i++) {
+    const next = easeLabelOffset(value, 99, 1 / 60);
+    assert.ok(next >= value && next <= 99 && next - value <= 28);
+    value = next;
+  }
+  assert.equal(value, 99);
+  assert.equal(easeLabelOffset(value, -95, .08), 71);
 });

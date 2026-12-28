@@ -5,6 +5,7 @@ import type { ProjectId } from './curiosity';
 import { makeGem, makeWisp, makeKrill } from './projectLandmarks';
 import { makeOpenCouch, makeQuant, makeMentalGym, makeClaudeAnatomy, roundedPanel } from './refinedLandmarks';
 import { createAsteroidGeometry, createIslandRockGeometry } from './rockGeometry';
+import { batchStaticParts } from './staticParts';
 import { createRockMaterial } from './rockSurface';
 import { makeAlphaWorkbench, makeSignalBuoy } from './alphaWorkbench';
 
@@ -168,6 +169,7 @@ function makeNimble() {
   const group = new THREE.Group();
   const shell = standard(C.cream, 0.38, 0.2);
   const visor = standard(0x14232b, 0.22, 0.3);
+  const eyes = standard(C.ink, 0.2, 0, C.aqua, 1.4);
   // Three independent agents, in Julia's purple, green, and red.
   const agents = [[-0.84, 0.22, 0.35, 0xa78bea], [0, 0.66, -0.38, 0x8ac86d], [0.88, 0.2, 0.38, 0xe78187]];
   agents.forEach(([x, y, z, color], index) => {
@@ -179,7 +181,7 @@ function makeNimble() {
     const face = mesh(new THREE.SphereGeometry(0.4, 16, 10), visor);
     face.scale.set(1, 0.6, 0.22); face.position.set(0.13, 1.06, 0.37); face.rotation.y = 0.25; bot.add(face);
     [-0.13, 0.13].forEach(dx => {
-      const eye = mesh(new THREE.SphereGeometry(0.065, 8, 6), standard(C.ink, 0.2, 0, C.aqua, 1.4));
+      const eye = mesh(new THREE.SphereGeometry(0.065, 8, 6), eyes);
       eye.position.set(dx + 0.14, 1.1, 0.462); bot.add(eye);
     });
     const body = mesh(new THREE.CapsuleGeometry(0.25, 0.25, 4, 12), shell);
@@ -488,6 +490,15 @@ export function buildWorld(): WorldBuild {
     landmark.position.set(position.x, position.y + 0.72, position.z);
     landmark.scale.multiplyScalar(landmarkScale[id] ?? 1);
     landmark.name = `landmark-${id}`;
+    // Labels float just above the sculpture's solid silhouette, ignoring glows.
+    landmark.updateMatrixWorld(true);
+    const bounds = new THREE.Box3();
+    landmark.traverse(child => {
+      if (child instanceof THREE.Mesh && !child.userData.decorative) bounds.expandByObject(child, false);
+    });
+    labelOffsets[id] = (bounds.isEmpty() ? position.y + 3 : bounds.max.y) - position.y + 0.95;
+
+    batchStaticParts(landmark);
     landmark.traverse((child) => {
       if (child instanceof THREE.Mesh) {
         if (!child.userData.decorative) pickers.set(child, id);
@@ -499,14 +510,6 @@ export function buildWorld(): WorldBuild {
       }
     });
     group.add(landmark);
-
-    // Labels float just above the sculpture's solid silhouette, ignoring glows.
-    landmark.updateMatrixWorld(true);
-    const bounds = new THREE.Box3();
-    landmark.traverse(child => {
-      if (child instanceof THREE.Mesh && !child.userData.decorative) bounds.expandByObject(child, false);
-    });
-    labelOffsets[id] = (bounds.isEmpty() ? position.y + 3 : bounds.max.y) - position.y + 0.95;
   });
 
   const buoy = makeSignalBuoy();
@@ -517,6 +520,7 @@ export function buildWorld(): WorldBuild {
   group.add(buoy);
 
   const explorer = makeExplorer();
+  batchStaticParts(explorer);
   explorer.position.set(0, 1.58, 0.4);
   group.add(explorer);
   const hoverLight = new THREE.PointLight(C.lime, 2.4, 5.5, 2);

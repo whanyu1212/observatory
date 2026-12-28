@@ -54,7 +54,12 @@ function softGlow(color: number, opacity: number, falloff = 1.8) {
       varying vec3 vGlowViewDirection;
 
       void main() {
-        vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+        vec4 localPosition = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          // The vapor motes only translate and scale uniformly.
+          localPosition = instanceMatrix * localPosition;
+        #endif
+        vec4 viewPosition = modelViewMatrix * localPosition;
         vGlowNormal = normalize(normalMatrix * normal);
         vGlowViewDirection = normalize(-viewPosition.xyz);
         gl_Position = projectionMatrix * viewPosition;
@@ -356,15 +361,12 @@ export function makeWisp() {
   });
   spirit.add(motes);
 
-  const vapor = new THREE.Group();
+  const vapor = decoration(new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 10, 8), softGlow(0x88f6e9, .32, 1.6), 12,
+  ));
   vapor.name = 'wisp-vapor';
-  const vaporGeometry = new THREE.SphereGeometry(1, 10, 8);
-  const vaporMaterial = softGlow(0x88f6e9, .32, 1.6);
-  for (let index = 0; index < 12; index++) {
-    const mote = decoration(new THREE.Mesh(vaporGeometry, vaporMaterial));
-    mote.userData.phase = index / 12;
-    vapor.add(mote);
-  }
+  vapor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  vapor.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.3);
   spirit.add(vapor);
 
   // The orb keeps a live transcript beside it: the "inspectable" in Wisp.

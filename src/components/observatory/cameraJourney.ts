@@ -6,6 +6,7 @@ type Pose = { position: Vector3; target: Vector3 };
 export function createCameraJourney(position: Vector3, target: Vector3) {
   let saved: Pose | null = null;
   let transition: { from: Pose; to: Pose; elapsed: number; restoring: boolean } | null = null;
+  let flight: { from: Pose; destination: Vector3; length: number } | null = null;
   const pose = (): Pose => ({ position: position.clone(), target: target.clone() });
   const fromOrbit = new Spherical();
   const toOrbit = new Spherical();
@@ -13,8 +14,17 @@ export function createCameraJourney(position: Vector3, target: Vector3) {
   const offset = new Vector3();
 
   return {
+    /** Follow the ship's progress directly between islands. Keep the first
+     * overview as the return pose, even when changing course mid-flight. */
+    depart(destination: Vector3, length: number) {
+      saved ??= pose();
+      transition = null;
+      flight = { from: pose(), destination: destination.clone(), length: Math.max(length, 0.001) };
+    },
+    get flying() { return flight !== null; },
     /** Frames `point` from `distance` away, along `from` (a unit direction) or the current view. */
     focus(point: Vector3, distance: number, from?: Vector3) {
+      flight = null;
       saved ??= pose();
       const direction = from ? from.clone().normalize() : position.clone().sub(target).normalize();
       transition = {
@@ -24,17 +34,32 @@ export function createCameraJourney(position: Vector3, target: Vector3) {
       };
     },
     restore() {
+      flight = null;
       if (saved) transition = { from: pose(), to: saved, elapsed: 0, restoring: true };
     },
     interrupt() {
+      flight = null;
       // A deliberate gesture supersedes an in-progress return journey.
       if (transition?.restoring) saved = null;
       transition = null;
     },
-    discard() { transition = null; saved = null; },
-    /** True while a focus or restore transition owns the camera. */
-    get active() { return transition !== null; },
-    update(dt: number, motion: boolean) {
+    discard() { flight = null; transition = null; saved = null; },
+    get active() { return flight !== null || transition !== null; },
+    update(dt: number, motion: boolean, remaining = 0) {
+      if (flight) {
+        const { from, destination, length } = flight;
+        const progress = motion ? MathUtils.clamp(1 - remaining / length, 0, 1) : 1;
+        const eased = progress * progress * (3 - 2 * progress);
+        target.lerpVectors(from.target, destination, eased);
+        // Open the framing slightly in mid-flight. The orbit direction stays
+        // continuous and the pullback has zero velocity at both endpoints.
+        const arc = Math.sin(Math.PI * eased);
+        offset.subVectors(from.position, from.target);
+        const distance = Math.min(64, offset.length() + Math.min(length * .22, 6) * arc);
+        position.copy(target).add(offset.setLength(distance));
+        if (progress === 1) flight = null;
+        return;
+      }
       if (!transition) return;
       transition.elapsed += dt;
       const progress = motion ? Math.min(1, transition.elapsed / 0.9) : 1;
