@@ -35,3 +35,25 @@
 .obs-command-trigger:hover { color: var(--obs-ink); }
 .obs-command-trigger kbd { font-family: var(--font-mono); font-size: 9px; letter-spacing: .04em; }
 @media (pointer: coarse) { .obs-command-trigger kbd { display: none; } .obs-command-trigger { min-height: 44px; min-width: 44px; justify-content: center; } }
+
+@media (max-width: 700px) {
+  .command-palette[data-projects="true"] .command-palette-item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 3px 14px;
+    padding: 9px 10px;
+  }
+  .command-palette[data-projects="true"] .command-palette-icon { grid-row: span 2; }
+  .command-palette[data-projects="true"] .command-palette-hint { display: block; margin: 0; }
+}
+
+.command-palette-close {
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  padding: 12px;
+  margin: -10px;
+  color: var(--obs-muted);
+}
+.command-palette-close:hover { color: var(--obs-accent); }

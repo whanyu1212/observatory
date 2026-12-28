@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Inlay, gold, mint } from './sculpture';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedPanel } from './refinedLandmarks';
 
@@ -45,15 +46,15 @@ function roboticArm(role: string, tool: THREE.Object3D, steel: THREE.Material, j
   shoulder.name = `alpha-shoulder-${role}`;
   shoulder.position.y = 0.06;
   root.add(shoulder);
-  const lower = solid(new THREE.CapsuleGeometry(0.045, 0.42, 4, 10), steel);
+  const lower = solid(new THREE.CapsuleGeometry(0.045, 0.42, 2, 8), steel);
   lower.position.y = 0.25;
   shoulder.add(lower);
   const elbow = new THREE.Group();
   elbow.name = `alpha-elbow-${role}`;
   elbow.position.y = 0.5;
   shoulder.add(elbow);
-  elbow.add(solid(new THREE.SphereGeometry(0.07, 14, 10), joint));
-  const upper = solid(new THREE.CapsuleGeometry(0.036, 0.34, 4, 10), steel);
+  elbow.add(solid(new THREE.SphereGeometry(0.07, 8, 6), joint));
+  const upper = solid(new THREE.CapsuleGeometry(0.036, 0.34, 2, 8), steel);
   upper.position.y = 0.2;
   elbow.add(upper);
   tool.position.y = 0.42;
@@ -188,7 +189,7 @@ export function makeAlphaWorkbench(): THREE.Group {
   });
 
   // The agents' shared signal travels station to station, then feeds alpha.
-  const signal = solid(new THREE.SphereGeometry(0.055, 14, 10), new THREE.MeshBasicMaterial({ color: 0xbff7ee, toneMapped: false }), true);
+  const signal = solid(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xbff7ee, toneMapped: false }), true);
   signal.name = 'alpha-signal';
   signal.userData.stations = [stations.research, stations.risk, stations.execution].map(point => point.clone().setY(BENCH_TOP + 0.55));
   group.add(signal);
@@ -201,7 +202,7 @@ export function makeAlphaWorkbench(): THREE.Group {
     [-0.42, 0.95], [-0.3, 1.12], [-0.2, 1.04], [-0.08, 1.36], [0.02, 1.28], [0.12, 1.62], [0.2, 1.55], [0.28, 1.92],
   ].map(([x, y]) => new THREE.Vector3(x, y, 0)));
   const radial = 6;
-  const curve = solid(new THREE.TubeGeometry(rise, 80, 0.022, radial, false), new THREE.MeshBasicMaterial({ color: 0x7ff0dc, toneMapped: false, transparent: true, opacity: 0.9 }), true);
+  const curve = solid(new THREE.TubeGeometry(rise, 44, 0.022, radial, false), new THREE.MeshBasicMaterial({ color: 0x7ff0dc, toneMapped: false, transparent: true, opacity: 0.9 }), true);
   curve.name = 'alpha-curve';
   curve.userData.stride = radial * 6;
   group.add(curve);
@@ -214,15 +215,20 @@ export function makeAlphaWorkbench(): THREE.Group {
   ].map(([x, y]) => new THREE.Vector3(x, y, 0)), 0.055, new THREE.MeshBasicMaterial({ color: 0xffcf6b, toneMapped: false })));
   group.add(glyph);
 
-  // Work in progress: scaffolding on the back corner, wrapped in caution tape.
-  const scaffold = solid(mergeGeometries([
-    ...[[-0.9, -0.55], [-0.45, -0.95], [-1.25, -0.95], [-0.8, -1.35]].map(([x, z]) =>
-      new THREE.CylinderGeometry(0.025, 0.025, 1.9, 6).translate(x, 0.95, z)),
-    new THREE.CylinderGeometry(0.02, 0.02, 0.62, 6).rotateX(Math.PI / 2).rotateY(-0.7).translate(-0.67, 1.55, -0.75),
-    new THREE.CylinderGeometry(0.02, 0.02, 0.62, 6).rotateX(Math.PI / 2).rotateY(-0.7).translate(-1.02, 1.55, -1.15),
-    new THREE.CylinderGeometry(0.018, 0.018, 1.2, 6).rotateZ(0.6).rotateY(-0.7).translate(-0.85, 1.0, -0.95),
-  ]), steel, true);
-  group.add(scaffold);
+  // A market clock arches over the robot desk. Leave the centre open
+  // so the projected signal remains legible from the reveal camera.
+  const clock = new Inlay();
+  clock.arc(1.09, .062, gold, [0, 1.85, -.91], [0, 0, -.36], Math.PI + .72);
+  for (let i = 0; i <= 12; i++) {
+    const a = i * Math.PI / 12;
+    clock.box([i % 3 ? .11 : .24, .047, .05], i % 3 ? mint : gold,
+      [.89 * Math.cos(a), 1.85 + .89 * Math.sin(a), -.91], [0, 0, a]);
+  }
+  for (const side of [-1, 1]) {
+    clock.box([.1, 1.5, .1], gold, [side, .76, -.91]);
+    clock.jewel([.16, .32, .16], mint, [side, 1.49, -.91]);
+  }
+  clock.mount(group);
   const tape = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.07, 0.01), new THREE.MeshStandardMaterial({
     roughness: 0.7,
     map: paintedTexture(256, 32, context => {
@@ -237,8 +243,8 @@ export function makeAlphaWorkbench(): THREE.Group {
     }),
   }));
   tape.userData.decorative = true;
-  tape.position.set(-0.67, 1.2, -0.75);
-  tape.rotation.y = -0.7 + Math.PI / 2;
+  tape.position.set(-1, 1.06, -.85);
+  tape.rotation.z = .12;
   group.add(tape);
   return group;
 }

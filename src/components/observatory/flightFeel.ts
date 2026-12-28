@@ -92,10 +92,15 @@ export function createFlightFeel(explorer: THREE.Object3D, accent: THREE.Color) 
     `,
   }));
   wake.name = 'explorer-wake';
+  wake.material.forceSinglePass = true;
+  wake.visible = false;
   wake.frustumCulled = false;
   wake.renderOrder = 2;
   group.add(wake);
-  const trail: Array<{ point: THREE.Vector3; age: number }> = [];
+  const samples = Array.from({ length: WAKE_POINTS }, () => ({ point: new THREE.Vector3(), age: 0 }));
+  let head = 0;
+  let count = 0;
+  const sampleAt = (i: number) => samples[(head + i) % WAKE_POINTS];
   let sampleClock = 0;
 
   // ---- Streaks: dust in a box that travels with the explorer, drawn as short
@@ -163,7 +168,9 @@ export function createFlightFeel(explorer: THREE.Object3D, accent: THREE.Color) 
   let pitch = 0;
 
   const clear = () => {
-    trail.length = 0;
+    count = 0;
+    sampleClock = 0;
+    wake.visible = false;
     wakeGeometry.setDrawRange(0, 0);
     streaks.visible = false;
     bank = 0;
@@ -207,21 +214,24 @@ export function createFlightFeel(explorer: THREE.Object3D, accent: THREE.Color) 
       explorer.quaternion.copy(heading).multiply(pitchQuat).multiply(bankQuat);
 
       // Wake: sample the engines about 30 times a second while moving.
-      trail.forEach(sample => { sample.age += dt / WAKE_LIFETIME; });
-      while (trail.length && trail[trail.length - 1].age >= 1) trail.pop();
+      for (let i = 0; i < count; i++) sampleAt(i).age += dt / WAKE_LIFETIME;
+      while (count && sampleAt(count - 1).age >= 1) count--;
       sampleClock += dt;
       if (speed > .4 && sampleClock >= 1 / 30) {
-        sampleClock = 0;
+        sampleClock %= 1 / 30;
         explorer.updateWorldMatrix(true, false);
         tail.set(-1.25, -0.08, 0).applyMatrix4(explorer.matrixWorld);
-        trail.unshift({ point: tail.clone(), age: 0 });
-        if (trail.length > WAKE_POINTS) trail.pop();
+        head = (head + WAKE_POINTS - 1) % WAKE_POINTS;
+        samples[head].point.copy(tail);
+        samples[head].age = 0;
+        count = Math.min(count + 1, WAKE_POINTS);
       }
       wakeUniforms.uWidth.value = .13 + boost * .09;
-      for (let index = 0; index < trail.length; index++) {
-        const { point, age } = trail[index];
-        const previous = trail[Math.max(0, index - 1)].point;
-        const next = trail[Math.min(trail.length - 1, index + 1)].point;
+      wake.visible = count >= 2;
+      for (let index = 0; wake.visible && index < count; index++) {
+        const { point, age } = sampleAt(index);
+        const previous = sampleAt(Math.max(0, index - 1)).point;
+        const next = sampleAt(Math.min(count - 1, index + 1)).point;
         tangent.copy(previous).sub(next);
         if (tangent.lengthSq() < 1e-8) tangent.copy(forward);
         for (let side = 0; side < 2; side++) {
@@ -231,10 +241,12 @@ export function createFlightFeel(explorer: THREE.Object3D, accent: THREE.Color) 
           wakeAges[vertex] = age;
         }
       }
-      wakePosition.needsUpdate = true;
-      wakeTangent.needsUpdate = true;
-      wakeAge.needsUpdate = true;
-      wakeGeometry.setDrawRange(0, Math.max(0, trail.length - 1) * 6);
+      if (wake.visible) {
+        wakePosition.needsUpdate = true;
+        wakeTangent.needsUpdate = true;
+        wakeAge.needsUpdate = true;
+        wakeGeometry.setDrawRange(0, (count - 1) * 6);
+      }
 
       // Streaks: wrap each seed into a box around the explorer, then draw it
       // back along the flight direction in proportion to speed.

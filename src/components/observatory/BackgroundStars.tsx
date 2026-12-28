@@ -3,10 +3,11 @@ import '@/styles/background-stars.css';
 
 export interface BackgroundStarsProps {
   motionEnabled: boolean;
+  skyRef?: React.RefObject<HTMLDivElement | null>;
   variant?: 'page' | 'map' | 'universe';
 }
 
-export function BackgroundStars({ motionEnabled, variant = 'page' }: BackgroundStarsProps) {
+export function BackgroundStars({ motionEnabled, skyRef, variant = 'page' }: BackgroundStarsProps) {
   const fieldRef = useRef<HTMLDivElement>(null);
   const [isMoving, setIsMoving] = useState(false);
 
@@ -39,8 +40,9 @@ export function BackgroundStars({ motionEnabled, variant = 'page' }: BackgroundS
   return (<>
     <div ref={fieldRef} className={`obs-starfield obs-starfield--${variant} ${isMoving ? 'is-moving' : ''}`} aria-hidden="true">
       <div className="obs-starfield__veil" />
-      {variant === 'universe' && <div className="obs-cosmic-clouds" />}
-      <div className="obs-starfield__texture" />
+      {variant === 'universe'
+        ? <div ref={skyRef} className="obs-cosmic-clouds" />
+        : <div className="obs-starfield__texture" />}
     </div>
   </>);
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeft, Search, X } from 'lucide-react';
 import { searchCommands, type Searchable } from './commandSearch';
 import '@/styles/command-palette.css';
 
@@ -16,6 +16,7 @@ export interface Command extends Searchable {
 interface Props {
   open: boolean;
   commands: Command[];
+  projectsOnly?: boolean;
   onClose: () => void;
 }
 
@@ -24,7 +25,7 @@ interface Props {
  * A native modal dialog, so it sits above the project panel's own dialog and
  * keeps focus inside it.
  */
-export function CommandPalette({ open, commands, onClose }: Props) {
+export function CommandPalette({ open, commands, projectsOnly, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -71,6 +72,7 @@ export function CommandPalette({ open, commands, onClose }: Props) {
     command.run();
   };
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.target !== inputRef.current) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!results.length) return;
@@ -83,27 +85,26 @@ export function CommandPalette({ open, commands, onClose }: Props) {
     } else if (event.key === 'Enter') {
       event.preventDefault();
       run(results[active]);
-    } else if (event.key === 'Tab') {
-      // The list is navigated with the arrow keys; focus stays in the search field.
-      event.preventDefault();
     }
   };
 
-  return <dialog ref={dialogRef} className="command-palette" aria-label="Command menu"
+  return <dialog ref={dialogRef} className="command-palette" data-projects={projectsOnly} aria-label={projectsOnly ? 'Browse projects' : 'Command menu'}
     onCancel={event => { event.preventDefault(); onClose(); }}
     onClose={() => { if (open) onClose(); }}
     onClick={event => { if (event.target === dialogRef.current) onClose(); }}>
     <div className="command-palette-body" onKeyDown={onKeyDown}>
-      <label className="command-palette-search">
+      <div className="command-palette-search">
         <Search size={16} aria-hidden="true" />
         <input ref={inputRef} value={query} onChange={event => setQuery(event.target.value)}
-          placeholder="Search islands, pages, settings…" aria-label="Search commands"
+          placeholder={projectsOnly ? 'Search projects or technologies…' : 'Search islands, pages, settings…'}
+          aria-label={projectsOnly ? 'Search projects' : 'Search commands'}
           role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={results[active] ? `${listId}-${results[active].id}` : undefined}
           autoComplete="off" spellCheck={false} />
         <kbd className="obs-mono">ESC</kbd>
-      </label>
-      <ul ref={listRef} id={listId} className="command-palette-list" role="listbox" aria-label="Commands">
+        <button type="button" className="command-palette-close" aria-label="Close search" onClick={onClose}><X size={16} /></button>
+      </div>
+      <ul ref={listRef} id={listId} className="command-palette-list" role="listbox" aria-label={projectsOnly ? 'Projects' : 'Commands'}>
         {results.map((command, index) => {
           const heading = grouped && (index === 0 || results[index - 1].group !== command.group);
           return <React.Fragment key={command.id}>
@@ -113,14 +114,14 @@ export function CommandPalette({ open, commands, onClose }: Props) {
               <span className="command-palette-icon" aria-hidden="true">{command.icon}</span>
               <span className="command-palette-label">{command.label}</span>
               {command.hint && <span className="command-palette-hint">{command.hint}</span>}
-              {!grouped && <span className="command-palette-tag obs-mono">{command.group}</span>}
+              {!grouped && !projectsOnly && <span className="command-palette-tag obs-mono">{command.group}</span>}
             </li>
           </React.Fragment>;
         })}
         {!results.length && <li role="presentation" className="command-palette-empty">Nothing matches “{query}”.</li>}
       </ul>
       <p className="command-palette-footer obs-mono" role="status" aria-live="polite">
-        {notice ?? <><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd><CornerDownLeft size={10} aria-hidden="true" /></kbd> run</span></>}
+        {notice ?? <><span><kbd>↑</kbd><kbd>↓</kbd> choose</span><span><kbd><CornerDownLeft size={10} aria-hidden="true" /></kbd> {projectsOnly ? 'open' : 'run'}</span></>}
       </p>
     </div>
   </dialog>;

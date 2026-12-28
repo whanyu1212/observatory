@@ -6,8 +6,6 @@
    .playground-world keeps the overlaid labels and camera toolbar at full opacity. */
 [data-exploration-world] canvas { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 76px, #000 calc(100% - 104px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 76px, #000 calc(100% - 104px), transparent 100%); }
 .playground-intro { position: relative; z-index: 2; pointer-events: none; padding: 28px 0 0 clamp(24px,4vw,64px); width: fit-content; }
-.observatory[data-motion="on"] .playground[data-ready="false"] .playground-intro { opacity: 0; transform: translateY(12px); }
-.observatory[data-motion="on"] .playground[data-ready="true"] .playground-intro { transition: opacity .55s ease-out, transform .55s ease-out; }
 .playground-kicker { color: var(--obs-muted); display: flex; align-items: center; gap: 8px; }
 .playground-kicker span { width: 5px; height: 5px; border-radius: 50%; background: var(--obs-accent); }
 .playground-intro h1 { margin: 14px 0 14px; font-size: clamp(42px,4.2vw,65px); line-height: .97; letter-spacing: -.065em; font-weight: 500; }
@@ -31,17 +29,17 @@
 .playground-actions { display: flex; gap: 8px; }
 .playground-actions button { background: #172423f5; color: var(--obs-ink); border: 0; border-radius: 5px; padding: 11px 14px; display: flex; align-items: center; gap: 9px; font-size: 11px; }
 .playground-actions button:hover, .playground-actions button[aria-expanded='true'] { color: var(--obs-accent); background: #23342df5; }
-.playground-menu { position: absolute; z-index: 7; bottom: 75px; right: clamp(24px,4vw,64px); width: 300px; max-width: calc(100% - 32px); max-height: min(520px, calc(100% - 140px)); overflow-y: auto; overscroll-behavior: contain; background: #111e1df5; border-radius: 10px; padding: 12px; box-shadow: 0 16px 80px #0008; backdrop-filter: blur(24px); }
+.playground-menu { position: absolute; z-index: 7; bottom: 75px; right: clamp(24px,4vw,64px); width: 300px; max-width: calc(100% - 32px); max-height: min(520px, calc(100% - 140px)); overflow-y: auto; overscroll-behavior: contain; background: #111e1dfa; border-radius: 10px; padding: 12px; box-shadow: 0 16px 80px #0008; }
 .playground-menu-heading { display: flex; align-items: center; justify-content: space-between; color: var(--obs-muted); padding: 3px 9px 10px; }
 .playground-menu-heading button,.playground-discovery-top button { border: 0; color: var(--obs-muted); background: none; padding: 5px; display: flex; }
 .playground-menu > button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 10px; color: var(--obs-ink); background: none; border: 0; border-radius: 4px; text-align: left; font-size: 12px; }
 .playground-menu > button:hover { background: #d9f99112; }
-.playground-menu > button span:first-child { color: #8caa80; }
-.playground-menu > button svg { margin-left: auto; color: var(--obs-accent); }
-.playground-discovery { position: absolute; z-index: 5; right: clamp(24px,4vw,64px); bottom: 86px; width: 350px; max-width: calc(100% - 40px); border-radius: 12px; padding: 20px; background: linear-gradient(140deg,#21312cf5,#101a1af5); backdrop-filter: blur(24px); box-shadow: 0 16px 70px #0007; }
+.playground-menu > button svg:last-child { margin-left: auto; color: var(--obs-accent); }
+.playground-discovery { position: absolute; z-index: 5; right: clamp(24px,4vw,64px); bottom: 86px; width: 350px; max-width: calc(100% - 40px); border-radius: 12px; padding: 20px; background: linear-gradient(140deg,#21312cfa,#101a1afa); box-shadow: 0 16px 70px #0007; }
 .playground-discovery-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 13px; }
 .playground-discovery-top > span { display: flex; align-items: center; gap: 7px; color: var(--obs-accent); font-size: 8px; }
-.playground-discovery h2 { font-size: 29px; letter-spacing: -.05em; font-weight: 500; }
+.playground-discovery h2 svg { flex: none; }
+.playground-discovery h2 { display: flex; align-items: center; gap: 10px; font-size: 29px; letter-spacing: -.05em; font-weight: 500; }
 .playground-question { font-size: 13px; line-height: 1.5; margin-top: 8px !important; color: var(--obs-ink); }
 .playground-description { color: var(--obs-muted); font-size: 11px; line-height: 1.7; margin-top: 9px !important; }
 .playground-discovery-actions { display: flex; align-items: center; gap: 12px; margin-top: 19px; flex-wrap: wrap; }
@@ -79,28 +77,54 @@ a.playground-primary { display: flex; align-items: center; gap: 8px; font-size: 
   .playground-menu { bottom: 110px; right: 20px; }
   .playground-discovery { bottom: 115px; right: 20px; padding: 18px; }
 }
-@media (pointer: coarse) { .playground-orbit-hint { display: none; } .playground-touch-hint { display: inline; } }
+@media (pointer: coarse), (max-width: 700px) { .playground-orbit-hint { display: none; } .playground-touch-hint { display: inline; } }
 @media (max-width: 370px) { .playground-intro h1 { font-size: 41px; } .playground-intro { padding-left: 20px; } .playground-controls { margin-left: 20px; margin-right: 20px; min-width: 0; width: calc(100% - 40px); max-width: none; } }
 
-/* The explorer's logbook: how many islands this visitor has charted. */
-.playground-logbook { display: flex; align-items: center; gap: 9px; margin-right: auto; color: var(--obs-muted); font-size: 9px; letter-spacing: .1em; }
-.playground-logbook-bar { width: 64px; height: 3px; border-radius: 3px; background: #ffffff1a; overflow: hidden; }
-.playground-logbook-bar i { display: block; height: 100%; border-radius: inherit; background: var(--obs-accent); transition: width .6s ease; }
-.playground-logbook[data-complete="true"] { color: var(--obs-accent); }
+/* The logbook opens the visitor's map even before the first discovery. */
+.playground-actions .playground-logbook, .playground-discovery-top .discovery-star { color: #ffda8e; gap: 7px; align-items: center; }
+.playground-logbook .obs-mono { font-size: 10px; }
+.playground-discovery-top .discovery-star { padding-left: 0; font-size: 9px; }
+.playground-discovery-top .discovery-star:hover { color: #fff5d6; }
+.star-map { padding: 0; margin: auto; border: 1px solid #ffda8e45; border-radius: 14px; width: min(700px, 94vw, 89dvh); max-height: 96dvh; overscroll-behavior: contain; color: #fff3d8; background: #090f1b; }
+.star-map::backdrop { background: #020612df; }
+.star-map-sheet > svg { display: block; width: 100%; height: auto; }
+.star-map-close { position: absolute; top: 4%; right: 4%; padding: 8px; border-radius: 50%; border: 1px solid #ffda8e44; color: #ffe5bb; background: #0d192c; display: flex; }
+.star-map-close:hover { background: #253858; }
+.star-map-footer { display: flex; gap: 16px; padding: 7px 4% 20px; align-items: center; justify-content: space-between; }
+.star-map-footer p { font-size: 13px; line-height: 1.5; color: #ced6e1; margin: 0; max-width: 340px; }
+.star-map-footer button { display: flex; gap: 8px; align-items: center; justify-content: center; flex-shrink: 0; padding: 12px 16px; border-radius: 6px; background: #ffda8e; color: #191710; font-size: 13px; font-weight: 600; border: 0; }
+.star-map-footer button:hover { background: #ffebbb; }
+.star-map-actions { display: flex; flex-shrink: 0; gap: 9px; }
+.star-map-actions .star-map-secondary { color: #ffe5bb; background: transparent; border: 1px solid #ffda8e55; }
+.star-map-actions .star-map-secondary:hover { background: #ffda8e14; }
+.star-map button:focus-visible { outline: 2px solid #fff3d8; outline-offset: 3px; }
+@media (max-width: 680px), (max-height: 680px) {
+  .star-map-footer { flex-direction: column; align-items: stretch; gap: 10px; }
+  .star-map-footer p { max-width: none; }
+  .star-map-actions button { flex: 1 1 auto; padding-inline: 7px; gap: 5px; }
+}
+@media (max-width: 830px) { .playground-logbook .map-label, .playground-count-total { display: none; } }
+@media (max-width: 500px) {
+  .playground-bottom { left: 8px; right: 8px; }
+  .playground-actions { gap: 5px; }
+  .playground-actions button { padding-inline: 8px; gap: 5px; }
+}
+/* Leave room for the longer End tour label on compact phones. */
+@media (max-width: 350px) {
+  .playground-actions { gap: 4px; }
+  .playground-actions button { padding-inline: 6px; }
+}
 /* Hanyu's time in Singapore, under the introduction. */
 /* Scoped under the intro so its paragraph size does not apply. */
-.playground-intro .playground-clock { display: flex; align-items: baseline; gap: 8px; max-width: 255px; margin-top: 14px !important; color: var(--obs-muted); font-size: 9px; line-height: 1.6; letter-spacing: .05em; }
+.playground-intro .playground-clock { display: flex; align-items: baseline; gap: 8px; max-width: 255px; margin-top: 0 !important; color: var(--obs-muted); font-size: 9px; line-height: 1.6; letter-spacing: .05em; }
 .playground-clock > span:first-child { flex: 0 0 auto; transform: translateY(-1px); width: 6px; height: 6px; border-radius: 50%; background: #f3d27f; box-shadow: 0 0 8px #f3d27f; }
 .playground-clock[data-night="true"] > span:first-child { background: #b9c6ff; box-shadow: 0 0 8px #b9c6ff; }
 
 /* Comet catches, misses and unlocks: a brief message above the controls. */
 .playground-toast { position: absolute; z-index: 8; left: 50%; bottom: 84px; margin: 0; padding: 9px 14px; border-radius: 999px; color: #dff2ff; background: rgba(7,14,16,.92); font-size: 10px; letter-spacing: .06em; white-space: nowrap; opacity: 0; transform: translate(-50%, 8px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
 .playground-toast[data-visible="true"] { opacity: 1; transform: translate(-50%, 0); }
-.playground-count-charted { display: none; }
-/* On phones there is no room for the logbook chip; the menu button carries the count instead. */
-@media (max-width: 700px) { .playground-logbook, .playground-count-total { display: none; } .playground-count-charted { display: inline; } }
 /* On phones, the time alone: the mood line would push the guide onto the camera controls. */
-@media (max-width: 700px) { .playground-clock-mood { display: none; } .playground-intro .playground-clock { margin-top: 8px !important; } }
+@media (max-width: 700px) { .playground-clock-mood { display: none; } }
 /* On phones the section runs past the screen, so pin the message to the viewport. */
 @media (max-width: 700px) { .playground-toast { position: fixed; bottom: 64px; white-space: normal; width: calc(100% - 32px); text-align: center; border-radius: 12px; } }
 
@@ -123,3 +147,19 @@ a.playground-primary { display: flex; align-items: center; gap: 8px; font-size: 
   .playground-tour-short { display: inline; }
   .playground-tour-status { position: fixed; bottom: 64px; }
 }
+
+.playground-links { display: flex; gap: 21px; pointer-events: auto; margin-top: 4px; }
+.playground-links :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+  padding: 0;
+  color: var(--obs-ink);
+  font-size: 12px;
+  font-weight: 600;
+  background: none;
+  border: 0;
+}
+.playground-links button { color: var(--obs-accent); }
+.playground-links :is(button, a):hover { text-decoration: underline; text-underline-offset: 4px; }

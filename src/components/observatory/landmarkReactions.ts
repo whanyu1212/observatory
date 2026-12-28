@@ -16,7 +16,7 @@ export function createLandmarkReactions(world: THREE.Group) {
   const sparkles = world.getObjectByName('gem-sparkles')!;
   const wisp = world.getObjectByName('landmark-wisp')!;
   const spirit = world.getObjectByName('wisp-spirit')!;
-  const vapor = world.getObjectByName('wisp-vapor')!;
+  const vapor = world.getObjectByName('wisp-vapor') as THREE.InstancedMesh;
   const wispTail = world.getObjectByName('wisp-tail')!;
   const wispLight = world.getObjectByName('wisp-light') as THREE.PointLight;
   const transcript = world.getObjectByName('wisp-transcript-lines') as THREE.InstancedMesh;
@@ -88,6 +88,7 @@ export function createLandmarkReactions(world: THREE.Group) {
   const toward = new THREE.Vector3();
   const signalStart = new THREE.Vector3();
   const signalEnd = new THREE.Vector3();
+  const mote = new THREE.Object3D();
   const lineMatrix = new THREE.Matrix4();
   const linePosition = new THREE.Vector3();
   const lineScale = new THREE.Vector3();
@@ -136,12 +137,15 @@ export function createLandmarkReactions(world: THREE.Group) {
       spirit.rotation.z = motion ? -.07 * attention.wisp + Math.sin(time * 1.4) * .025 : 0;
       wispTail.rotation.z = motion ? Math.sin(time * 1.8) * .07 : 0;
       wispLight.intensity = 3.2 + attention.wisp * .8 + pulse(reactionAge.wisp) * .6;
-      vapor.children.forEach(mote => {
-        const age = (mote.userData.phase + time * .22) % 1;
+      for (let i = 0; i < vapor.count; i++) {
+        const age = (i / vapor.count + time * .22) % 1;
         const curl = age * 6 - time * 1.3;
         mote.position.set(Math.sin(curl) * age * .3, 1.92 - age * 1.75, Math.cos(curl) * age * .15);
         mote.scale.setScalar(.035 + Math.sin(Math.PI * age) * .12);
-      });
+        mote.updateMatrix();
+        vapor.setMatrixAt(i, mote.matrix);
+      }
+      vapor.instanceMatrix.needsUpdate = true;
       // Transcript lines scroll up like a terminal and fade at the pane's edges.
       const scroll = motion ? time * .16 : 0;
       lineWidths.forEach((width, index) => {
