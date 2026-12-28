@@ -41,37 +41,69 @@ export function createCelestialScenery() {
   planetSystem.position.copy(PLANET_POSITION);
   planetSystem.rotation.z = 0.3;
   const planetGeometry = new THREE.SphereGeometry(3.2, 32, 20);
-  const planetPositions = planetGeometry.getAttribute('position');
-  const planetColors = new Float32Array(planetPositions.count * 3);
-  const blue = new THREE.Color(0x263e54);
-  const sand = new THREE.Color(0x52616a);
-  const color = new THREE.Color();
-  for (let i = 0; i < planetPositions.count; i++) {
-    const latitude = planetPositions.getY(i) / 3.2;
-    const band = 0.5 + Math.sin(latitude * 23 + Math.sin(latitude * 8)) * 0.5;
-    color.copy(blue).lerp(sand, band * 0.7);
-    color.toArray(planetColors, i * 3);
-  }
-  planetGeometry.setAttribute('color', new THREE.BufferAttribute(planetColors, 3));
-  const planet = new THREE.Mesh(planetGeometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  // Shade the small disc in the existing planet draw. Latitude is local to
+  // the tilted planet, while the terminator always faces the world-space sun.
+  const planet = new THREE.Mesh(planetGeometry, new THREE.ShaderMaterial({
+    uniforms: { sunDirection: { value: SUN_POSITION.clone().sub(PLANET_POSITION).normalize() } },
+    vertexShader: `
+      varying vec3 normalView;
+      varying vec3 local;
+      varying vec3 toEye;
+      void main() {
+        local = normal;
+        normalView = normalMatrix * normal;
+        vec4 view = modelViewMatrix * vec4(position, 1.);
+        toEye = -view.xyz;
+        gl_Position = projectionMatrix * view;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 sunDirection;
+      varying vec3 normalView;
+      varying vec3 local;
+      varying vec3 toEye;
+      void main() {
+        vec3 n = normalize(local);
+        vec3 facing = normalize(normalView);
+        vec3 sun = mat3(viewMatrix) * sunDirection;
+        float light = dot(facing, sun);
+        float edge = 1. - clamp(dot(facing, normalize(toEye)), 0., 1.);
+        float latitude = n.y + .037 * sin(6. * n.x + 3. * n.z + 5. * n.y);
+        float stripe = sin(latitude * 18.) * .28 + sin(latitude * 42.) * .12
+                     + sin(latitude * 108.) * .045;
+        vec3 albedo = mix(vec3(.19,.135,.48), vec3(.095,.63,.86), .53 + stripe);
+        float day = smoothstep(-.35, .65, light);
+        vec3 body = albedo * (.075 + .96 * day) + vec3(.003,.007,.023);
+        vec3 air = mix(vec3(.15,.46,.98), vec3(1.,.57,.23), smoothstep(-.24,.22,light));
+        body += air * edge * edge * (.34 + 2.4 * day);
+        gl_FragColor = vec4(body, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  }));
   planet.name = 'ringed-planet';
   planetSystem.add(planet);
 
+  // Use the four radial bands already present to pick out an inner gold rim
+  // and a dark gap between the two rings.
   const ringGeometry = new THREE.RingGeometry(3.9, 5.7, 80, 4);
   const ringPositions = ringGeometry.getAttribute('position');
   const ringColors = new Float32Array(ringPositions.count * 3);
-  const ringInner = new THREE.Color(0x66727b);
-  const ringOuter = new THREE.Color(0x3b4759);
+  const bands = [0xffda96, 0xc68660, 0x1b2446, 0xf6bd87, 0x818ac8].map(hex => new THREE.Color(hex));
+  const color = new THREE.Color();
   for (let i = 0; i < ringPositions.count; i++) {
     const radius = Math.hypot(ringPositions.getX(i), ringPositions.getY(i));
-    color.copy(ringInner).lerp(ringOuter, (radius - 3.9) / 1.8);
-    color.multiplyScalar(0.8 + Math.cos((radius - 3.9) * 14) * 0.2);
+    const band = Math.round((radius - 3.9) / .45);
+    const sunlight = ringPositions.getX(i) / radius;
+    color.copy(bands[band]).multiplyScalar(.73 + sunlight * .36);
     color.toArray(ringColors, i * 3);
   }
   ringGeometry.setAttribute('color', new THREE.BufferAttribute(ringColors, 3));
   const ring = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false,
+    vertexColors: true, transparent: true, opacity: .74, side: THREE.DoubleSide, depthWrite: false, fog: false,
   }));
+  ring.material.forceSinglePass = true;
   ring.rotation.x = Math.PI / 2;
   planetSystem.add(ring);
   object.add(planetSystem);

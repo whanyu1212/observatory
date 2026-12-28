@@ -50,7 +50,7 @@
 
 .obs-starfield--universe {
   inset: 0 0 auto;
-  height: min(1050px, 125svh);
+  height: clamp(820px, 110svh, 1080px);
   opacity: 1;
   mask-image: linear-gradient(#000 78%, transparent);
 }
@@ -61,7 +61,7 @@
   background-image: url('/starfield-dense.svg');
   background-position: 13% 7%;
   background-size: 680px 560px;
-  opacity: .48;
+  opacity: .24;
 }
 .obs-starfield--universe .obs-starfield__texture::after {
   left: 58%;
@@ -71,13 +71,14 @@
 .obs-cosmic-clouds {
   position: absolute;
   inset: 0;
-  /* The cloud detail and distant pinprick stars are a single cached image.
-     Keep this layer still: no blur, animated filters, or per-frame cloud shader. */
+  /* The middle stays clear for the islands and the visitor's golden route.
+     Anchor the spiral above the camera, even on wide and shallow screens. */
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--obs-bg) 72%, transparent) 0%, color-mix(in srgb, var(--obs-bg) 14%, transparent) 34%, color-mix(in srgb, var(--obs-bg) 20%, transparent) 64%, color-mix(in srgb, var(--obs-bg) 90%, transparent) 100%),
-    linear-gradient(90deg, color-mix(in srgb, var(--obs-bg) 76%, transparent) 0%, color-mix(in srgb, var(--obs-bg) 28%, transparent) 35%, color-mix(in srgb, var(--obs-bg) 12%, transparent) 72%, color-mix(in srgb, var(--obs-bg) 25%, transparent) 100%),
-    url('/backgrounds/nebula.webp') center 44% / cover no-repeat;
-  opacity: .64;
+    radial-gradient(ellipse 345px 154px at 112px 304px, color-mix(in srgb, var(--obs-bg) 75%, transparent) 10%, transparent 95%),
+    linear-gradient(90deg, color-mix(in srgb, var(--obs-bg) 48%, transparent), transparent 24%, transparent 80%, color-mix(in srgb, var(--obs-bg) 42%, transparent)),
+    linear-gradient(180deg, transparent 64%, var(--obs-bg) 98%),
+    url('/backgrounds/spiral.webp') center / 100% 100% no-repeat;
+  opacity: .84;
 }
 
 .obs-starfield--map { inset: 4% 2%; opacity: 1; }
@@ -91,10 +92,11 @@
 @media (max-width: 700px) {
   .obs-starfield__veil { opacity: .36; }
   .obs-starfield--universe .obs-starfield__texture { background-size: 760px 625px; }
+  .obs-starfield--universe { height: 1030px; }
   .obs-cosmic-clouds {
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--obs-bg) 93%, transparent) 0%, color-mix(in srgb, var(--obs-bg) 65%, transparent) 28%, color-mix(in srgb, var(--obs-bg) 15%, transparent) 49%, color-mix(in srgb, var(--obs-bg) 40%, transparent) 78%, color-mix(in srgb, var(--obs-bg) 90%, transparent) 100%),
-      url('/backgrounds/nebula-mobile.webp') 57% center / auto 100% no-repeat;
-    opacity: .58;
+      linear-gradient(180deg, transparent 65%, var(--obs-bg) 92%),
+      url('/backgrounds/spiral-mobile.webp') center / 100% 100% no-repeat;
+    opacity: .7;
   }
 }
