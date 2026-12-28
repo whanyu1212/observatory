@@ -4,7 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { ProjectId } from './curiosity';
 import { makeGem, makeWisp, makeKrill } from './projectLandmarks';
 import { makeOpenCouch, makeQuant, makeMentalGym, makeClaudeAnatomy, roundedPanel } from './refinedLandmarks';
-import { createAsteroidGeometry, createIslandRockGeometry } from './rockGeometry';
+import { createMiniatureWorld } from './miniatureWorlds';
+import { createAsteroidGeometry } from './rockGeometry';
 import { batchStaticParts } from './staticParts';
 import { Inlay, gold as brass, ink, mint } from './sculpture';
 import { islandPalette } from './islandPalette';
@@ -84,7 +85,8 @@ function irregularIsland(
   z: number,
   rx: number,
   rz: number,
-  rotation: number,
+  id: ProjectId | 'home',
+  depth: number,
   seed: number,
   rockMaterial: THREE.Material,
   fragmentGeometries: THREE.BufferGeometry[],
@@ -93,9 +95,14 @@ function irregularIsland(
 ) {
   const island = new THREE.Group();
   island.position.set(x, 0, z);
-  island.rotation.y = rotation;
+  island.rotation.y = id === 'alpha-workbench' ? -2.7 : Math.atan2(15, 21);
+  island.scale.y = depth;
+  island.position.y = .7 * (1 - depth);
 
-  const cap = mesh(createIslandRockGeometry(rx, rz, seed, tint), rockMaterial);
+  const cap = mesh(createMiniatureWorld(id, rx, rz, depth, seed, tint), rockMaterial);
+  // Keep the landing shadows from moving objects. Nothing under a floating
+  // world needs a shadow from its terrain or the orbiting chips of stone.
+  cap.castShadow = false;
   island.add(cap);
 
   // The fragments orbit as one restrained cluster, reinforcing that each island is free-floating.
@@ -122,6 +129,7 @@ function irregularIsland(
   const color = fragments.geometry.getAttribute('color');
   const stone = new THREE.Color(tint).lerp(new THREE.Color(0x455172), .87);
   for (let i = 0; i < color.count; i++) color.setXYZ(i, color.getX(i) * stone.r, color.getY(i) * stone.g, color.getZ(i) * stone.b);
+  fragments.castShadow = false;
   fragments.position.y = -0.28;
   fragments.userData.spinY = (seed % 2 ? -1 : 1) * (0.025 + islandNoise(seed, 45) * 0.018);
   fragments.userData.bobAmplitude = 0.035;
@@ -431,28 +439,25 @@ export function buildWorld(): WorldBuild {
   const labelOffsets = {} as Record<ProjectId, number>;
   const rockMaterial = new THREE.MeshLambertMaterial({ color: 0x92979d, vertexColors: true });
   const fragmentGeometries = [61, 67, 73].map(seed => createAsteroidGeometry(seed, 0));
-  // Different silhouettes: a long shelf for Krill, a slender shard for Gem,
-  // and broader, shallower rocks for the couch and the learning projects.
-  const islands: [ProjectId, number, number, number, number, number][] = [
-    ['gem-dota', 1.8, 2.1, -0.52, 3, 1.7],
-    ['wisp', 1.76, 1.64, 0.34, 7, 0.82],
-    ['krill', 2.65, 1.72, -0.38, 11, 1.08],
-    ['opencouch', 2.35, 1.8, 0.48, 17, 0.7],
-    ['nimble', 2.1, 1.82, -0.62, 23, 1.3],
-    ['quantrl', 1.9, 2.35, 0.32, 29, 1.45],
-    ['fractional-bonds', 2.28, 1.9, -0.42, 31, 0.85],
-    ['shipping-ml', 2.28, 1.85, 0.45, 37, 1.6],
-    ['mental-gym', 2.4, 1.75, -0.28, 41, 0.76],
-    ['claude-code-anatomy', 2.12, 1.85, 0.18, 47, 1.2],
-    ['alpha-workbench', 2.1, 1.95, 0.24, 59, 1.15],
+  // Radius on each axis, shape seed and thickness of the floating cliff.
+  const islands: [ProjectId, number, number, number, number][] = [
+    ['gem-dota', 2.16, 2.23, 3, 1.45],
+    ['wisp', 2.19, 2.13, 7, .92],
+    ['krill', 2.69, 1.92, 11, 1.04],
+    ['opencouch', 2.54, 2.09, 17, .84],
+    ['nimble', 2.43, 2.13, 23, 1.13],
+    ['quantrl', 2.39, 2.2, 29, 1.23],
+    ['fractional-bonds', 2.38, 2.04, 31, .96],
+    ['shipping-ml', 2.46, 2.31, 37, 1.38],
+    ['mental-gym', 2.47, 2.02, 41, .86],
+    ['claude-code-anatomy', 2.24, 2.07, 47, 1.14],
+    ['alpha-workbench', 2.26, 2.24, 59, 1.03],
   ];
-  islands.forEach(([id, rx, rz, rotation, seed, depth]) => {
+  islands.forEach(([id, rx, rz, seed, depth]) => {
     const point = WORLD_POINTS[id];
-    const made = irregularIsland(point.x, point.z, rx, rz, rotation, seed, rockMaterial, fragmentGeometries, animated, islandPalette[id]);
+    const made = irregularIsland(point.x, point.z, rx, rz, id, depth, seed, rockMaterial, fragmentGeometries, animated, islandPalette[id]);
     made.island.name = `island-${id}`;
-    // Stretch below the surface while keeping the top exactly at elevation + 0.7.
-    made.island.scale.y = depth;
-    made.island.position.y = point.y + 0.7 * (1 - depth);
+    made.island.position.y += point.y;
     made.cap.userData.projectId = id;
     // Both the sculpture and its rock are part of the same pointing/click target.
     made.island.traverse(child => {
@@ -463,7 +468,7 @@ export function buildWorld(): WorldBuild {
   });
 
   // A small home rock gives the explorer a believable launch point between destinations.
-  const home = irregularIsland(0, 0.4, 1.16, 1.02, 0.08, 53, rockMaterial, fragmentGeometries, animated, '#deff91');
+  const home = irregularIsland(0, 0.4, 1.16, 1.02, 'home', .77, 53, rockMaterial, fragmentGeometries, animated, '#deff91');
   group.add(home.island);
   ground.push(home.cap);
 

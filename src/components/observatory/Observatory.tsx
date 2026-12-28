@@ -41,7 +41,8 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
   const [projectPanel, setProjectPanel] = useState<ProjectId | null>(null);
   const [motionChoice, setMotionChoice] = useState<boolean | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [palette, setPalette] = useState<'commands' | 'projects' | null>(null);
+  const paletteOpen = palette !== null;
   const [worldCommand, setWorldCommand] = useState<WorldCommand | null>(null);
   const [modifierKey, setModifierKey] = useState('⌘');
   const audioOn = useStore($audioEnabled);
@@ -98,7 +99,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setPaletteOpen(open => !open);
+        setPalette(current => current ? null : 'commands');
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -152,9 +153,16 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
     // Saved discoveries are browser-only. Build hints when the menu opens,
     // keeping the initial client markup identical to the server's.
     if (!paletteOpen) return [];
+    const islands = (Object.keys(projects) as ProjectId[]).filter(id => !projects[id].secret);
+    if (palette === 'projects') {
+      return islands.map((id): Command => ({
+        id, group: 'Projects', label: projects[id].name, hint: projects[id].tagline,
+        keywords: [projects[id].tagline, ...projects[id].stack],
+        icon: <IslandIcon id={id} size={18} />, run: () => openProject(id),
+      }));
+    }
     let charted: string[] = [];
     try { charted = JSON.parse(localStorage.getItem('hanyu:charted') ?? '[]'); } catch { /* Unmarked without storage. */ }
-    const islands = (Object.keys(projects) as ProjectId[]).filter(id => !projects[id].secret);
     return [
       { id: 'tour', group: 'Tour', label: 'Take the tour', hint: `${TOUR_STOPS.length} islands, about a minute`, keywords: ['autopilot', 'guide', 'show me'], icon: <TourIcon size={16} />, run: () => sendToWorld({ kind: 'tour' }) },
       ...islands.map((id): Command => ({
@@ -182,7 +190,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
       ...LINKS.map((link): Command => ({ id: link.id, group: 'Contact', label: link.label, hint: link.hint, keywords: ['social', 'profile', 'link'], icon: link.icon, run: () => { window.open(link.href, '_blank', 'noopener'); } })),
     ];
     // Rebuilt each time the menu opens, so charted marks and the current settings stay fresh.
-  }, [paletteOpen, section, audioOn, motionEnabled, direction, auroraUnlocked]);
+  }, [palette, section, audioOn, motionEnabled, direction, auroraUnlocked]);
   return (
     <div className="observatory" data-direction={direction} data-motion={motionEnabled ? 'on' : 'off'}>
       <BackgroundStars motionEnabled={backgroundMotionEnabled} />
@@ -194,7 +202,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
           {(['overview', 'experience', 'about'] as Section[]).map(item => <a key={item} href={`#${item}`} onClick={event => navigate(item, event)} aria-current={section === item ? 'page' : undefined}>{item[0].toUpperCase() + item.slice(1)}</a>)}
         </nav>
         <div className="obs-header-actions">
-          <button type="button" className="obs-command-trigger" onClick={() => setPaletteOpen(true)} aria-label="Open command menu" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog"><Search size={14} aria-hidden="true" /><kbd aria-hidden="true">{modifierKey}K</kbd></button>
+          <button type="button" className="obs-command-trigger" onClick={() => setPalette('commands')} aria-label="Open command menu" aria-keyshortcuts="Meta+K Control+K" aria-haspopup="dialog"><Search size={14} aria-hidden="true" /><kbd aria-hidden="true">{modifierKey}K</kbd></button>
           <button type="button" className="obs-sound-control" onClick={toggleAudio} aria-label={audioOn ? 'Mute sound' : 'Enable sound'} aria-pressed={audioOn}>{audioOn ? <AudioLines size={16} /> : <VolumeX size={16} />}<span className="obs-mono">SOUND {audioOn ? 'ON' : 'OFF'}</span></button>
         </div>
       </header>
@@ -202,7 +210,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
       <main id="portfolio-content" className="obs-main">
         <div ref={contentRef} className="obs-content-focus" tabIndex={-1}>
         <div hidden={section !== 'overview'}>
-          <Playground skyRef={skyRef} repoStats={repoStats} panelProject={projectPanel} active={route === 'overview'} paletteOpen={paletteOpen} motionEnabled={motionEnabled && section === 'overview'} onToggleMotion={toggleMotion} onViewProject={openProject} command={worldCommand} />
+          <Playground skyRef={skyRef} repoStats={repoStats} panelProject={projectPanel} active={route === 'overview'} paletteOpen={paletteOpen} motionEnabled={motionEnabled && section === 'overview'} onToggleMotion={toggleMotion} onBrowse={() => setPalette('projects')} onViewProject={openProject} command={worldCommand} />
         </div>
         {section === 'experience' && (
           <Suspense fallback={<SectionLoading label="experience" />}>
@@ -224,7 +232,7 @@ export function Observatory({ repoStats = {} }: { repoStats?: RepoStatsMap }) {
         <div className="obs-environments" aria-label="Visual environment"><span className="obs-mono">SPECTRUM</span>{([{id:'orbital',label:'Observatory'}, {id:'signal',label:'Signal'}, {id:'blueprint',label:'Blueprint'}, ...(auroraUnlocked ? [{id:'aurora' as const,label:'Aurora (unlocked)'}] : [])] as const).map(item => <button key={item.id} type="button" className={`obs-swatch obs-swatch-${item.id}`} aria-label={`${item.label} environment`} aria-pressed={direction === item.id} onClick={() => setDirection(item.id)}><span /></button>)}</div>
         <a className="obs-footer-contact obs-mono" href="mailto:whanyu47@gmail.com">LET'S CONNECT <ArrowUpRight size={14} /></a>
       </footer>
-      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette open={paletteOpen} commands={commands} projectsOnly={palette === 'projects'} onClose={() => setPalette(null)} />
       {projectPanel && <ProjectPanel projectId={projectPanel} motionEnabled={motionEnabled} onClose={() => setProjectPanel(null)} />}
     </div>
   );

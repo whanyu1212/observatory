@@ -5,57 +5,6 @@ function noise(seed: number, x: number, y: number, z: number) {
   return value - Math.floor(value);
 }
 
-/** A level landing surface, a brass rim, then a broken geode tapering to a
- * crystal. Each belt shares its boundary with the next. Splitting the faces
- * gives crisp facets and lets the mineral seam change colour in one draw. */
-export function createIslandRockGeometry(rx: number, rz: number, seed: number, tint: string) {
-  const sides = 20;
-  const mineral = new THREE.Color(tint);
-  const slate = new THREE.Color(0x374872).lerp(mineral, .07);
-  const brass = new THREE.Color(0xffc579);
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const ring = (radius: number, height: number, roughness = 0, twist = 0) =>
-    Array.from({ length: sides }, (_, i) => {
-      const a = i * Math.PI * 2 / sides + twist;
-      const r = radius * (1 + roughness * (.09 * Math.sin(a * 3 + seed) + .18 * (noise(seed, i, 0, 0) - .5)));
-      const y = height + roughness * (noise(seed, i, 1, 0) - .5) * .42;
-      return new THREE.Vector3(rx * Math.cos(a) * r, y, rz * Math.sin(a) * r);
-    });
-  const face = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, value: number) => {
-    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    for (let i = 0; i < 3; i++) colors.push(color.r * value, color.g * value, color.b * value);
-  };
-  let upper = ring(0, .7);
-  const belt = (lower: THREE.Vector3[], color: THREE.Color, value: number, variation = 0) => {
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      const strength = value * (1 + variation * (noise(seed, i, value, 1) - .5));
-      if (!upper[i].equals(upper[j]))
-        face(upper[i], upper[j], lower[i], color, strength);
-      if (!lower[i].equals(lower[j]))
-        face(lower[i], upper[j], lower[j], color, strength * (1 + variation * (noise(seed, i, value, 2) - .5)));
-    }
-    upper = lower;
-  };
-  belt(ring(.66, .7), slate, .58);
-  belt(ring(.68, .7), mineral, 1.2);
-  belt(ring(.86, .69), slate, 1.2, .3);
-  belt(ring(.9, .64), brass, 1.65);
-  belt(ring(.916, .52), slate, .45);
-  belt(ring(1, .28, .78), slate, 1.5, 1);
-  belt(ring(.97, .13, 1), mineral, 5.4, 1.1);
-  belt(ring(.84, -.4, 1.5, .13), slate, 1.1, 1.6);
-  belt(ring(.49, -.84, 1.9, -.06), slate, 1.8, 1.65);
-  belt(ring(.29, -1.14, .6), mineral, 2.2, 1.7);
-  belt(ring(0, -1.63), mineral, 6, 1.6);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 /** Shared low-cost asteroid shape for the belt and island fragments. */
 export function createAsteroidGeometry(seed: number, detail = 1): THREE.BufferGeometry {
   const geometry = new THREE.IcosahedronGeometry(1, detail);

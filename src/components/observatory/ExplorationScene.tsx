@@ -221,9 +221,9 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;cursor:grab;';
     host.prepend(renderer.domElement);
 
-    const homeTarget = new THREE.Vector3(0.5, 0.8, 0.5);
+    const homeTarget = new THREE.Vector3(0.5, 0.48, 0.5);
     const homeDirection = new THREE.Vector3(15, 14, 21).normalize();
-    let homeDistance = 33;
+    let homeDistance = 34.4;
     camera.position.copy(homeTarget).addScaledVector(homeDirection, homeDistance);
     const controls = new OrbitControls(camera, renderer.domElement);
     // OrbitControls defaults to blocking page gestures. Keep one-finger scrolling
@@ -510,6 +510,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
     let compact = false;
     let lastTime = performance.now();
     let lastShadowTime = -Infinity;
+    let refreshedLastDraw = false;
     let measuredFrames = 0;
     let measurementStartedAt = performance.now();
     let nextRenderAt = 0;
@@ -555,7 +556,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       if (cameraForward.lengthSq() < 0.001) cameraForward.set(0, 0, -1);
       cameraForward.normalize();
       cameraRight.crossVectors(cameraForward, camera.up).normalize();
-      target.addScaledVector(cameraRight, -2.55).addScaledVector(cameraForward, 0.3);
+      target.addScaledVector(cameraRight, id === 'alpha-workbench' ? -3.87 : -3.45).addScaledVector(cameraForward, 0.3);
       renderer.domElement.focus({ preventScroll: true });
       if (!motionRef.current) {
         current.copy(target);
@@ -781,7 +782,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       glows.setViewport(height * pixelRatio, camera.fov);
       const previousHomeDistance = homeDistance;
       const distanceRatio = previousHomeDistance > 0 ? controls.getDistance() / previousHomeDistance : 1;
-      const nextHomeTarget = compact ? new THREE.Vector3(3.0, 0.4, 2.6) : new THREE.Vector3(0.5, 0.8, 0.5);
+      const nextHomeTarget = compact ? new THREE.Vector3(3.0, 0.4, 2.6) : new THREE.Vector3(0.5, 0.48, 0.5);
       if (!focusedProject) {
         const shift = nextHomeTarget.clone().sub(homeTarget);
         controls.target.add(shift);
@@ -790,7 +791,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       homeTarget.copy(nextHomeTarget);
       // Keep the outer islands in frame on narrow screens while preserving the
       // closer desktop view and its open space around the explorer.
-      homeDistance = compact ? Math.max(33, 39 / camera.aspect) : Math.max(33, 58 / camera.aspect);
+      homeDistance = compact ? Math.max(33, 39 / camera.aspect) : Math.max(34.4, 59 / camera.aspect);
       const viewDirection = camera.position.clone().sub(controls.target).normalize();
       camera.position.copy(controls.target).addScaledVector(viewDirection, THREE.MathUtils.clamp(homeDistance * distanceRatio, controls.minDistance, controls.maxDistance));
       controls.update();
@@ -984,16 +985,17 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
       });
       // Passing an island during manual flight must not start another close-up.
       // Holding only Shift still counts as hovering; steering keys mean passing by.
-      const arrived = targetProject
-        ? nearest === targetProject && remaining <= .1
-        : nearestDistance < ARRIVAL_RADIUS;
-      const arrivalAllowed = !pursuing && forwardInput === 0 && rightInput === 0 && arrived;
-      if (nearest && arrivalAllowed && arrivedAt !== nearest) {
-        arrivedAt = nearest;
-        onArriveRef.current(nearest);
-        const note = ISLAND_NOTES[ids.indexOf(nearest)];
+      // Wider worlds park the ship outside the manual arrival radius. At
+      // that berth a neighbour can be closer than the chosen destination.
+      const arrival = targetProject
+        ? (remaining <= .1 ? targetProject : null)
+        : (nearestDistance < ARRIVAL_RADIUS ? nearest : null);
+      if (arrival && !pursuing && forwardInput === 0 && rightInput === 0 && arrivedAt !== arrival) {
+        arrivedAt = arrival;
+        onArriveRef.current(arrival);
+        const note = ISLAND_NOTES[ids.indexOf(arrival)];
         soundEffects.playArrival(note > 500 ? note / 2 : note);
-      } else if (nearestDistance > DEPARTURE_RADIUS) {
+      } else if (!targetProject && nearestDistance > DEPARTURE_RADIUS) {
         arrivedAt = null;
       }
 
@@ -1059,7 +1061,8 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
         }
       }
       if (shouldDraw) {
-        if (shouldRefreshShadows(now - lastShadowTime, interactive, forceDraw || !animate)) {
+        refreshedLastDraw = shouldRefreshShadows(now - lastShadowTime, interactive, forceDraw || !animate, refreshedLastDraw);
+        if (refreshedLastDraw) {
           renderer.shadowMap.needsUpdate = true;
           lastShadowTime = now;
         }
@@ -1442,7 +1445,7 @@ export function ExplorationScene({ skyRef, destination, selectedProject, suspend
           <p style={{ margin: '0 0 8px', font: '600 12px/1.4 "IBM Plex Mono", monospace', color: '#d9f991', letterSpacing: '.1em' }}>THE WORLD IS OFFLINE</p>
           <p style={{ margin: '0 0 20px', font: '400 14px/1.65 "Space Grotesk", sans-serif', color: '#a5b4af' }}>3D graphics are unavailable here. Every destination is still within reach.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' }}>
-            {ids.map((id) => <button key={id} type="button" onClick={() => onArriveRef.current(id)} style={{ ...labelStyle, position: 'relative' }}><IslandIcon id={id} />{projects[id].mapName ?? projects[id].name}</button>)}
+            {ids.filter(id => !hiddenProjects.includes(id)).map((id) => <button key={id} type="button" onClick={() => onArriveRef.current(id)} style={{ ...labelStyle, position: 'relative' }}><IslandIcon id={id} />{projects[id].mapName ?? projects[id].name}</button>)}
           </div>
         </div>
       </div>

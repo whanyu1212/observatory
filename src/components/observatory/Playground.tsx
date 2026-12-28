@@ -34,11 +34,12 @@ interface Props {
   paletteOpen: boolean;
   motionEnabled: boolean;
   onToggleMotion: () => void;
+  onBrowse: () => void;
   onViewProject: (id: ProjectId) => void;
   command: WorldCommand | null;
 }
 
-export function Playground({ skyRef, repoStats, panelProject, active, paletteOpen, motionEnabled, onToggleMotion, onViewProject, command }: Props) {
+export function Playground({ skyRef, repoStats, panelProject, active, paletteOpen, motionEnabled, onToggleMotion, onBrowse, onViewProject, command }: Props) {
   const [destination, setDestination] = useState<ProjectId | null>(null);
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [arrived, setArrived] = useState<ProjectId | null>(null);
@@ -123,7 +124,7 @@ export function Playground({ skyRef, repoStats, panelProject, active, paletteOpe
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  const previousPanel = useRef(panelProject);
+  const openedFromWorld = useRef(false);
   // The autopilot tour: which stop it is flying to or lingering at, and whether it is paused.
   const [tour, setTour] = useState<{ stop: number; paused: boolean } | null>(null);
   const tourRef = useRef(tour);
@@ -154,9 +155,11 @@ export function Playground({ skyRef, repoStats, panelProject, active, paletteOpe
     sectionRef.current?.querySelector<HTMLCanvasElement>('canvas')?.focus({ preventScroll: true });
   };
   useEffect(() => {
-    // Closing the project panel mid-tour returns to the tour, which carries on from this stop.
-    if (previousPanel.current && !panelProject && active && !tourRef.current) returnToWorld();
-    previousPanel.current = panelProject;
+    // Only return to the canvas after a discovery. Browsing directly should
+    // preserve the current camera and let the dialog restore keyboard focus.
+    if (panelProject || !openedFromWorld.current) return;
+    openedFromWorld.current = false;
+    if (active && !tourRef.current) returnToWorld();
   }, [panelProject, active]);
   useEffect(() => {
     if (!active) { setArrived(null); setMenuOpen(false); setTour(null); }
@@ -254,9 +257,13 @@ export function Playground({ skyRef, repoStats, panelProject, active, paletteOpe
 
   return <section ref={sectionRef} className="playground" aria-label="Explore Hanyu's world">
     <div className="playground-intro">
-      <p className="obs-mono playground-kicker"><span /> HANYU'S SMALL UNIVERSE</p>
-      <h1>Follow your<br /><span>curiosity.</span></h1>
-      <p>I'm Hanyu. An AI builder, data scientist,<br className="playground-desktop-break" /> and open-source contributor.</p>
+      <p className="obs-mono playground-kicker"><span /> THE OBSERVATORY</p>
+      <h1>Hanyu <span>Wu</span></h1>
+      <p>Senior Data Scientist at Micron.<br />I build AI agents and open-source tools.</p>
+      <div className="playground-links">
+        <button type="button" onClick={onBrowse} aria-haspopup="dialog">Browse projects <ArrowUpRight size={14} /></button>
+        <a href="mailto:whanyu47@gmail.com">Email me <ArrowUpRight size={14} /></a>
+      </div>
       {clock && <p className="playground-clock obs-mono" data-night={clock.daylight < 0.5}><span aria-hidden="true" /><span>{clock.time} in Singapore<span className="playground-clock-mood"> · {clock.mood}</span></span></p>}
     </div>
 
@@ -285,13 +292,13 @@ export function Playground({ skyRef, repoStats, panelProject, active, paletteOpe
           <span className="obs-mono">{chartedCount}/{publicIds.length}</span>
         </button>
         <button className="playground-tour-button" onClick={tour ? leaveProject : startTour} aria-pressed={Boolean(tour)}><TourIcon />{tour ? 'End tour' : <><span className="playground-tour-full">Take the tour<span className="playground-tour-length"> · 1 min</span></span><span className="playground-tour-short">Tour</span></>}</button>
-        <button ref={menuButton} aria-expanded={menuOpen} aria-controls="world-project-menu" onClick={() => setMenuOpen(value => !value)}><CelestialCompassIcon /> Featured projects <span className="obs-mono playground-count-total">{String(listedIds.length).padStart(2, '0')}</span></button>
+        <button ref={menuButton} aria-expanded={menuOpen} aria-controls="world-project-menu" onClick={() => setMenuOpen(value => !value)}><CelestialCompassIcon /> Fly to project <span className="obs-mono playground-count-total">{String(listedIds.length).padStart(2, '0')}</span></button>
         <button onClick={onToggleMotion} aria-label={motionEnabled ? 'Pause motion' : 'Enable motion'} aria-pressed={motionEnabled}>{motionEnabled ? <Pause size={14} /> : <Play size={14} />}<span className="playground-motion-label">{motionEnabled ? 'Pause motion' : 'Enable motion'}</span></button>
       </div>
     </div>
 
     {menuOpen && <div ref={menuRef} id="world-project-menu" className="playground-menu" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); } }}>
-      <div className="playground-menu-heading obs-mono">FEATURED PROJECTS<button aria-label="Close project menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }}><X size={16} /></button></div>
+      <div className="playground-menu-heading obs-mono">FLY TO A PROJECT<button aria-label="Close project menu" onClick={() => { setMenuOpen(false); menuButton.current?.focus(); }}><X size={16} /></button></div>
       {listedIds.map(id => <button key={id} data-project={id} onClick={() => { go(id); menuButton.current?.focus({ preventScroll: true }); }}><IslandIcon id={id} /><span>{projects[id].name}{projects[id].secret && <em className="playground-menu-private"> · private</em>}</span>{discovered.includes(id) ? <Check size={14} aria-label="Discovered" /> : <ArrowUpRight size={14} />}</button>)}
     </div>}
 
@@ -327,7 +334,7 @@ export function Playground({ skyRef, repoStats, panelProject, active, paletteOpe
         {project.secret
           // Private work has no repository to show; the way in is a conversation.
           ? <a className="playground-primary" href={`mailto:whanyu47@gmail.com?subject=${encodeURIComponent(project.name)}`}>Ask me about it <ArrowUpRight size={14} /></a>
-          : <button className="playground-primary" onClick={() => onViewProject(arrived)}>Explore the project <ArrowUpRight size={14} /></button>}
+          : <button className="playground-primary" onClick={() => { openedFromWorld.current = true; onViewProject(arrived); }}>Explore the project <ArrowUpRight size={14} /></button>}
         {onTour && <>
           {motionEnabled && <button onClick={() => setTour({ ...tour, paused: !tour.paused })} aria-pressed={tour.paused}>{tour.paused ? <Play size={13} /> : <Pause size={13} />}{tour.paused ? 'Resume' : 'Pause'}</button>}
           <button onClick={advanceTour}>{tour.stop + 1 < TOUR_STOPS.length ? 'Next stop' : 'Finish'} <ArrowRight size={13} /></button>

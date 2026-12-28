@@ -6,8 +6,10 @@ export function scenePixelRatio(width: number, height: number, dpr: number) {
 
 // The light is fixed. Shadow detail can trail the ship by one frame, and the
 // small idle bobs need even fewer updates. Never skip an explicit redraw.
-export function shouldRefreshShadows(elapsedMs: number, interactive: boolean, force: boolean) {
-  return force || elapsedMs >= 1000 / (interactive ? 30 : 15) - 2;
+// On slower devices the time budget alone would run the full shadow pass
+// on every draw. Reuse the map for one frame even when a frame took >33 ms.
+export function shouldRefreshShadows(elapsedMs: number, interactive: boolean, force: boolean, refreshedLastDraw = false) {
+  return force || (!refreshedLastDraw && elapsedMs >= 1000 / (interactive ? 30 : 15) - 2);
 }
 
 // OrbitControls normally consumes a fixed fraction of the turn on every

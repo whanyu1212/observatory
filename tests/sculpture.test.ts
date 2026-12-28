@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, Raycaster, Mesh, MeshLambertMaterial, Vector3 } from 'three';
-import { createIslandRockGeometry } from '../src/components/observatory/rockGeometry.ts';
+import { createIslandCliff, createMiniatureWorld } from '../src/components/observatory/miniatureWorlds.ts';
+import { islandPalette } from '../src/components/observatory/islandPalette.ts';
 import { Inlay, gold, mint } from '../src/components/observatory/sculpture.ts';
 
 test('the landing surface stays level, pickable and closed at the mineral seam', () => {
-  const geometry = createIslandRockGeometry(2.4, 1.75, 41, '#ffaccc');
+  const geometry = createIslandCliff('mental-gym', .86, 41, '#ffaccc').geometry(2.4, 1.75, .86);
   const mesh = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
   const ray = new Raycaster(new Vector3(.3, 8, .2), new Vector3(0, -1, 0));
   const hits = ray.intersectObject(mesh);
@@ -37,4 +38,21 @@ test('a moving assembly carries mixed indexed and unindexed details in one picka
   assert.equal(mesh.geometry.index!.count, (12 + 8) * 3);
   const ray = new Raycaster(new Vector3(2.01, 4, 3.03), new Vector3(0, -1, 0));
   assert.ok(ray.intersectObject(pilot)[0].point.y > 2);
+});
+
+test('each landscape fits one draw, has valid faces and stays pickable from above', () => {
+  const sites = { ...islandPalette, home: '#deff91' };
+  const ray = new Raycaster(new Vector3(.17, 8, .28), new Vector3(0, -1, 0));
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  const normal = new Vector3();
+  for (const id of Object.keys(sites) as (keyof typeof sites)[]) {
+    const geometry = createMiniatureWorld(id, 2.25, 2, 1.23, 29, sites[id]);
+    assert.equal(geometry.groups.length, 0, id);
+    assert.ok(geometry.attributes.position.count / 3 < 900, id);
+    assert.equal(geometry.attributes.position.count, geometry.attributes.color.count, id);
+    assert.ok(ray.intersectObject(new Mesh(geometry, material))[0]?.point.y >= .699, id);
+    for (let i = 0; i < geometry.attributes.normal.count; i++) {
+      assert.ok(normal.fromBufferAttribute(geometry.attributes.normal, i).length() > .99, id);
+    }
+  }
 });

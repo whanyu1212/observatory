@@ -45,3 +45,9 @@ test('label collision offsets settle without snapping or overshooting', () => {
   assert.equal(value, 99);
   assert.equal(easeLabelOffset(value, -95, .08), 71);
 });
+
+test('slow renderers reuse the fixed-light map for one draw unless explicitly invalidated', () => {
+  assert.equal(shouldRefreshShadows(75, true, false, true), false);
+  assert.equal(shouldRefreshShadows(150, true, false, false), true);
+  assert.equal(shouldRefreshShadows(75, false, true, true), true);
+});
